@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ report.report_id|code }}{% endblock %}
+{% block content %}
+<p class="mb-2"><a href="{{ url_for('student.reports') }}"><i class="bi bi-chevron-left"></i> Previous reports</a></p>
+<div class="cf-page-head">
+  <div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">{{ m.tag(report.report_id, large=true) }} {{ m.status(report.status) }}</div>
+    <h1>{{ report.title }}</h1>
+    <p>{{ report|location }}</p>
+  </div>
+  {% if not report.is_owner %}
+    <form method="post" action="{{ url_for('student.unfollow', report_id=report.report_id) }}">
+      {{ m.csrf() }}
+      <button class="btn btn-outline-ink" type="submit">Stop following</button>
+    </form>
+  {% endif %}
+</div>
+
+<section class="cf-panel">
+  <h2 class="visually-hidden">Progress</h2>
+  {{ m.route(report, timeline) }}
+</section>
+
+<div class="row g-4 mt-0">
+  <div class="col-lg-7">
+    <section class="cf-panel h-100">
+      <h2 class="mb-3">Report details</h2>
+      <dl class="cf-facts mb-4">
+        <div><dt>Category</dt><dd>{{ m.category(report.category_name) }}</dd></div>
+        <div><dt>Handled by</dt><dd>{{ report.department_name }}</dd></div>
+        <div><dt>Submitted</dt><dd>{{ report.created_at|when }}</dd></div>
+        <div><dt>Students affected</dt><dd>{{ report.affected }}{% if not report.is_owner %} (you joined this report){% endif %}</dd></div>
+      </dl>
+      <h3>Description</h3>
+      <p class="cf-description">{{ report.description }}</p>
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="cf-panel h-100">
+      <h2 class="mb-3">Updates</h2>
+      {{ m.timeline(timeline, viewer_id=g.user.user_id) }}
+    </section>
+  </div>
+</div>
+{% endblock %}

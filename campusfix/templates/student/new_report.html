@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% from "_macros.html" import field_error, invalid %}
+{% block title %}Submit new report{% endblock %}
+{% block content %}
+<div class="cf-page-head">
+  <div>
+    <h1>Submit a new report</h1>
+    <p>Start with where the problem is. If someone already reported it, you can join their report instead of filing it again.</p>
+  </div>
+</div>
+
+<form method="post" class="cf-panel" novalidate data-report-form
+      data-similar-url="{{ url_for('student.similar_reports') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="confirm_new" value="" data-confirm-new>
+
+  <div class="cf-form-section">
+    <h2 class="mb-3">Where is the problem?</h2>
+    <div class="row g-3">
+      <div class="col-md-5">
+        <label class="form-label" for="building">Building</label>
+        <input class="form-control{{ invalid(errors, 'building') }}" id="building" name="building" list="buildings"
+               value="{{ form.get('building', '') }}" placeholder="e.g. NAC" required data-location>
+        <datalist id="buildings">{% for b in buildings %}<option value="{{ b }}">{% endfor %}</datalist>
+        {{ field_error(errors, 'building') }}
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <label class="form-label" for="floor">Floor</label>
+        <select class="form-select{{ invalid(errors, 'floor') }}" id="floor" name="floor" required data-location>
+          <option value="">Choose</option>
+          {% for f in FLOORS %}<option value="{{ f }}" {{ 'selected' if form.get('floor') == f }}>{{ f|floor }}</option>{% endfor %}
+        </select>
+        {{ field_error(errors, 'floor') }}
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <label class="form-label" for="room">Room or place</label>
+        <input class="form-control{{ invalid(errors, 'room') }}" id="room" name="room" value="{{ form.get('room', '') }}"
+               placeholder="e.g. 501 or East washroom" required data-location>
+        {{ field_error(errors, 'room') }}
+      </div>
+    </div>
+
+    <div class="mt-3" data-similar-box aria-live="polite">
+      {% if similar %}
+        <div class="cf-similar">
+          <h2><i class="bi bi-signpost-split"></i> Open reports at this location</h2>
+          <p class="mb-0">If one of these is your problem, join it. You will see its updates and the department will know more students are affected.</p>
+          <ul>
+          {% for s in similar %}
+            <li class="{{ 'same' if form.get('category_id')|int == s.category_id }}">
+              <div>
+                <div class="d-flex flex-wrap gap-2 align-items-center">{{ m.tag(s.report_id) }} <strong>{{ s.title }}</strong></div>
+                <p class="cf-summary">{{ s.description|truncate(140) }}</p>
+                <div class="d-flex flex-wrap gap-3 mt-1 small">{{ m.category(s.category_name) }} {{ m.status(s.status) }} {{ m.affected(s.affected) }}</div>
+              </div>
+              {% if s.tracking %}
+                <a class="btn btn-sm btn-outline-ink" href="{{ url_for('student.report_detail', report_id=s.report_id) }}">You follow this</a>
+              {% else %}
+                <button class="btn btn-sm btn-ink" type="submit" formnovalidate
+                        formaction="{{ url_for('student.follow', report_id=s.report_id) }}">Join this report</button>
+              {% endif %}
+            </li>
+          {% endfor %}
+          </ul>
+          <p class="mt-3 mb-0 small cf-muted">Different problem? Finish the form below and choose "Submit as a new report".</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="cf-form-section">
+    <h2 class="mb-3">What kind of problem is it?</h2>
+    <div class="cf-choice" role="radiogroup" aria-label="Category">
+      {% for c in categories %}
+        <div>
+          <input type="radio" name="category_id" id="cat-{{ c.category_id }}" value="{{ c.category_id }}"
+                 {{ 'checked' if form.get('category_id')|int == c.category_id }} required>
+          <label for="cat-{{ c.category_id }}">
+            {{ m.category(c.name) }}
+            <span class="cf-choice-hint">{{ c.examples }}</span>
+          </label>
+        </div>
+      {% endfor %}
+    </div>
+    {{ field_error(errors, 'category_id') }}
+    <p class="form-text mt-2 mb-0">Your report goes straight to the department that handles this category.</p>
+  </div>
+
+  <div class="cf-form-section">
+    <h2 class="mb-3">Describe it</h2>
+    <div class="mb-3">
+      <label class="form-label" for="title">Issue title</label>
+      <input class="form-control{{ invalid(errors, 'title') }}" id="title" name="title" maxlength="120"
+             value="{{ form.get('title', '') }}" placeholder="e.g. Projector does not turn on" required>
+      {{ field_error(errors, 'title') }}
+    </div>
+    <div class="mb-4">
+      <label class="form-label" for="description">Description</label>
+      <textarea class="form-control{{ invalid(errors, 'description') }}" id="description" name="description" rows="5"
+                maxlength="2000" placeholder="What is wrong, since when, and anything that helps the department find it."
+                required>{{ form.get('description', '') }}</textarea>
+      {{ field_error(errors, 'description') }}
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if similar %}
+        <button class="btn btn-signal" type="submit" name="confirm_new" value="1">Submit as a new report</button>
+      {% else %}
+        <button class="btn btn-signal" type="submit">Submit report</button>
+      {% endif %}
+      <a class="btn btn-outline-ink" href="{{ url_for('student.dashboard') }}">Cancel</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
