@@ -3,27 +3,26 @@ manage department accounts, reports and analysis, activity history (FR-19 to FR-
 
 The admin monitors and manages the system. Reports are routed automatically,
 so the admin does not assign them by hand.
+
+Design patterns used here (search for "DESIGN PATTERN:"):
+Builder + Strategy (report lists and "Sort by"), Proxy (report_detail).
 """
 import re
 import sqlite3
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
 from .db import get_db, now
+from .patterns.builder import ReportQueryBuilder
+from .patterns.facade import report_service
+from .patterns.strategy import SORT_STRATEGIES, NewestFirst, sort_strategy
 from .security import role_required
-from .services import (AFFECTED_SQL, STATUSES, clean, department_stats, paginate, parse_report_code,
-                       report_timeline, status_counts)
+from .services import AFFECTED_SQL, clean, department_stats, paginate, status_counts
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-SORTS = {
-    "newest": "r.created_at DESC",
-    "oldest": "r.created_at ASC",
-    "affected": "affected DESC, r.created_at ASC",
-    "updated": "r.updated_at DESC",
-}
 REPORT_SELECT = (
     f"SELECT r.*, c.name AS category_name, d.name AS department_name, u.name AS student_name,"
     f" u.student_id AS student_code, {AFFECTED_SQL} AS affected FROM reports r"
@@ -31,7 +30,6 @@ REPORT_SELECT = (
     f" JOIN departments d ON d.department_id = r.department_id"
     f" JOIN users u ON u.user_id = r.student_user_id"
 )
-REPORT_COUNT = ("SELECT COUNT(*) FROM reports r JOIN users u ON u.user_id = r.student_user_id")
 
 
 def all_departments(active_only=False):
@@ -59,63 +57,42 @@ def dashboard():
 def reports():
     db = get_db()
     args = request.args
-    where, params = ["1 = 1"], []
     status = args.get("status", "")
-    if status in STATUSES:
-        where.append("r.status = ?")
-        params.append(status)
     dept = args.get("department_id", type=int)
-    if dept:
-        where.append("r.department_id = ?")
-        params.append(dept)
     category = args.get("category_id", type=int)
-    if category:
-        where.append("r.category_id = ?")
-        params.append(category)
-    query = args.get("q", "").strip()
-    if query:
-        report_id = parse_report_code(query) if re.fullmatch(r"(?i)\s*cf-?\d+\s*", query) else None
-        if report_id:
-            where.append("r.report_id = ?")
-            params.append(report_id)
-        else:
-            where.append("(r.title LIKE ? OR r.building LIKE ? OR r.room LIKE ? OR u.name LIKE ? OR u.student_id LIKE ?)")
-            params += [f"%{query}%"] * 5
-    sort = args.get("sort", "newest")
-    if sort not in SORTS:
-        sort = "newest"
-    where_sql = " AND ".join(where)
-    page = paginate(db, f"{REPORT_SELECT} WHERE {where_sql} ORDER BY {SORTS[sort]}",
-                    f"{REPORT_COUNT} WHERE {where_sql}", tuple(params),
+    query_text = args.get("q", "").strip()
+    # DESIGN PATTERN: Strategy - the "Sort by" box chooses the ordering strategy at run time.
+    strategy = sort_strategy(args.get("sort"))
+    # DESIGN PATTERN: Builder - every filter the admin sets adds one step.
+    query = (ReportQueryBuilder()
+             .with_student_identity()
+             .with_status(status)
+             .in_department(dept)
+             .in_category(category)
+             .matching(query_text, include_student=True)
+             .sorted_by(strategy)
+             .build())
+    page = paginate(db, query.select_sql, query.count_sql, query.params,
                     args.get("page", 1, type=int), current_app.config["PER_PAGE"])
     categories = db.execute("SELECT * FROM categories ORDER BY category_id").fetchall()
     return render_template("admin/reports.html", page=page, departments=all_departments(),
                            categories=categories, status=status, dept=dept, category=category,
-                           query=query, sort=sort)
+                           query=query_text, sort=strategy.key, strategies=SORT_STRATEGIES.values())
 
 
 @bp.route("/reports/<int:report_id>")
 @role_required("admin")
 def report_detail(report_id):
-    db = get_db()
-    report = db.execute(
-        f"SELECT r.*, c.name AS category_name, d.name AS department_name, u.name AS student_name,"
-        f" u.student_id AS student_code, u.email AS student_email, u.academic_dept,"
-        f" {AFFECTED_SQL} AS affected FROM reports r"
-        f" JOIN categories c ON c.category_id = r.category_id"
-        f" JOIN departments d ON d.department_id = r.department_id"
-        f" JOIN users u ON u.user_id = r.student_user_id WHERE r.report_id = ?",
-        (report_id,),
-    ).fetchone()
-    if report is None:
-        abort(404)
-    followers = db.execute(
+    service = report_service()
+    # DESIGN PATTERN: Proxy - the admin passes every check and receives the full report.
+    report = service.report_for(g.user, report_id)
+    followers = get_db().execute(
         "SELECT u.name, u.student_id, f.created_at FROM report_followers f"
         " JOIN users u ON u.user_id = f.student_user_id WHERE f.report_id = ? ORDER BY f.created_at",
         (report_id,),
     ).fetchall()
     return render_template("admin/report_detail.html", report=report, followers=followers,
-                           timeline=report_timeline(db, report_id, show_student_names=True))
+                           timeline=service.timeline(report_id, show_student_names=True))
 
 
 @bp.route("/department-reports")
@@ -130,12 +107,14 @@ def department_reports():
     if department is None:
         abort(404)
     status = request.args.get("status", "")
-    where, params = "r.department_id = ?", [dept_id]
-    if status in STATUSES:
-        where += " AND r.status = ?"
-        params.append(status)
-    page = paginate(db, f"{REPORT_SELECT} WHERE {where} ORDER BY r.created_at DESC",
-                    f"{REPORT_COUNT} WHERE {where}", tuple(params),
+    # DESIGN PATTERN: Builder + Strategy (newest first).
+    query = (ReportQueryBuilder()
+             .with_student_identity()
+             .in_department(dept_id)
+             .with_status(status)
+             .sorted_by(NewestFirst())
+             .build())
+    page = paginate(db, query.select_sql, query.count_sql, query.params,
                     request.args.get("page", 1, type=int), current_app.config["PER_PAGE"])
     counts = status_counts(db, "r.department_id = ?", (dept_id,))
     return render_template("admin/department_reports.html", departments=departments, department=department,

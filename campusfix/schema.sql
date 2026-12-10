@@ -4,6 +4,7 @@
 -- REPORT_FOLLOWER is added to handle duplicate complaints: a student who
 -- has the same problem joins the existing report instead of creating a new one.
 
+DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS report_followers;
 DROP TABLE IF EXISTS work_updates;
 DROP TABLE IF EXISTS reports;
@@ -72,8 +73,20 @@ CREATE TABLE report_followers (
     PRIMARY KEY (report_id, student_user_id)
 );
 
+-- Filled by the StudentNotifier observer (Observer pattern): tells students about
+-- changes to reports they submitted or joined.
+CREATE TABLE notifications (
+    notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL REFERENCES users (user_id),
+    report_id       INTEGER NOT NULL REFERENCES reports (report_id) ON DELETE CASCADE,
+    message         TEXT    NOT NULL,
+    is_read         INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT    NOT NULL
+);
+
 CREATE INDEX idx_reports_department ON reports (department_id, status);
 CREATE INDEX idx_reports_location   ON reports (building, floor, room, status);
 CREATE INDEX idx_reports_student    ON reports (student_user_id);
 CREATE INDEX idx_updates_report     ON work_updates (report_id);
 CREATE INDEX idx_followers_student  ON report_followers (student_user_id);
+CREATE INDEX idx_notifications_user ON notifications (user_id, is_read);

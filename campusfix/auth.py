@@ -3,10 +3,11 @@ import re
 import sqlite3
 
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import generate_password_hash
 
 from .db import get_db, now
-from .security import HOME_PAGE, can_log_in, home_url
+from .patterns.factory import UserFactory
+from .security import USER_QUERY, home_url
 from .services import clean
 
 bp = Blueprint("auth", __name__)
@@ -31,25 +32,23 @@ def login():
     if request.method == "POST":
         email = clean(request.form.get("email")).lower()
         password = request.form.get("password", "")
-        user = get_db().execute(
-            "SELECT u.*, d.is_active AS department_active FROM users u"
-            " LEFT JOIN departments d ON d.department_id = u.department_id WHERE u.email = ?",
-            (email,),
-        ).fetchone()
+        row = get_db().execute(f"{USER_QUERY} WHERE u.email = ?", (email,)).fetchone()
+        # DESIGN PATTERN: Factory Method - builds a Student, DepartmentUser or Admin object.
+        user = UserFactory.create(row) if row else None
 
         # The backend checks the account's own role, not only the tab the user picked (FR-02).
-        if user is None or not check_password_hash(user["password_hash"], password) or user["role"] != role:
+        if user is None or not user.check_password(password) or user.role != role:
             error = f"The email, password or login type is not correct. Check that you chose the {ROLES[role]} tab."
-        elif not can_log_in(user):
+        elif not user.can_log_in():
             error = "This account is deactivated. Contact the CampusFix admin."
         else:
             session.clear()
-            session["user_id"] = user["user_id"]
-            flash(f"Welcome, {user['name']}.", "success")
+            session["user_id"] = user.user_id
+            flash(f"Welcome, {user.name}.", "success")
             next_page = request.args.get("next", "")
             if next_page.startswith(PANEL_PREFIX[role]) and not next_page.startswith("//"):
                 return redirect(next_page)
-            return redirect(url_for(HOME_PAGE[role]))
+            return redirect(url_for(user.home_endpoint))
 
     return render_template("auth/login.html", role=role, roles=ROLES, email=email, error=error)
 

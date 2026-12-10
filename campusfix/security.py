@@ -10,12 +10,11 @@ from functools import wraps
 from flask import abort, flash, g, redirect, request, session, url_for
 
 from .db import get_db
+from .patterns.factory import UserFactory
 
-HOME_PAGE = {
-    "student": "student.dashboard",
-    "department": "department.dashboard",
-    "admin": "admin.dashboard",
-}
+# Query used to load an account; the department columns are needed by DepartmentUser.
+USER_QUERY = ("SELECT u.*, d.name AS department_name, d.is_active AS department_active"
+              " FROM users u LEFT JOIN departments d ON d.department_id = u.department_id")
 
 
 def load_user():
@@ -23,24 +22,14 @@ def load_user():
     user_id = session.get("user_id")
     if user_id is None:
         return
-    user = get_db().execute(
-        "SELECT u.*, d.name AS department_name, d.is_active AS department_active"
-        " FROM users u LEFT JOIN departments d ON d.department_id = u.department_id"
-        " WHERE u.user_id = ?",
-        (user_id,),
-    ).fetchone()
-    if user is None or not can_log_in(user):
+    row = get_db().execute(f"{USER_QUERY} WHERE u.user_id = ?", (user_id,)).fetchone()
+    # DESIGN PATTERN: Factory Method - the factory decides whether this is a Student,
+    # DepartmentUser or Admin object.
+    user = UserFactory.create(row) if row else None
+    if user is None or not user.can_log_in():
         session.clear()  # account removed or deactivated while logged in
         return
     g.user = user
-
-
-def can_log_in(user):
-    if not user["is_active"]:
-        return False
-    if user["role"] == "department" and not user["department_active"]:
-        return False
-    return True
 
 
 def role_required(role):
@@ -51,7 +40,7 @@ def role_required(role):
             if g.user is None:
                 flash("Log in to continue.", "info")
                 return redirect(url_for("auth.login", next=request.path))
-            if g.user["role"] != role:
+            if g.user.role != role:
                 abort(403)
             return view(*args, **kwargs)
         return wrapped
@@ -61,7 +50,7 @@ def role_required(role):
 def home_url():
     if g.get("user") is None:
         return url_for("auth.login")
-    return url_for(HOME_PAGE[g.user["role"]])
+    return url_for(g.user.home_endpoint)
 
 
 # ---------------------------------------------------------------- CSRF

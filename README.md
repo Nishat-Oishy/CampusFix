@@ -36,6 +36,8 @@ updates its progress, and the admin monitors everything from one dashboard.
 - Every report gets a unique **Report ID** (for example `CF-00012`) and the status **Waiting**.
 - **Automatic routing**: the report goes straight to the department linked to its category.
 - **Previous reports** with status filters, and a report page that shows the progress route and every work update.
+- **New updates**: when a department changes a report or adds a note, the student (and everyone who joined
+  the report) sees it on the dashboard, with a badge in the menu and on the report.
 - **Profile**: edit name and academic department, change password.
 
 ### Department panel (FR-13 to FR-18)
@@ -69,6 +71,15 @@ CampusFix stops this before it happens:
    (`nac` and `NAC`, `Room 501` and `501`).
 
 This needs one table that is not in the proposal's ER diagram: `report_followers (report_id, student_user_id, created_at)`.
+The "New updates" feature adds a second one: `notifications (notification_id, user_id, report_id, message, is_read, created_at)`.
+
+---
+
+## Design patterns
+
+CampusFix uses six design patterns from the course: **Strategy, Observer, Factory Method, Facade, Proxy and
+Builder**. Each is in `campusfix/patterns/`, and every use is marked with the comment `DESIGN PATTERN:`.
+See **[DESIGN_PATTERNS.md](DESIGN_PATTERNS.md)** for what each one does, where it is, and how to show it in the app.
 
 ---
 
@@ -163,8 +174,9 @@ Codespaces is free for personal accounts up to a monthly limit. Stop the codespa
 ```bash
 python -m pytest
 ```
-The 22 tests check the requirements from the proposal: login and roles, report submission and routing,
-department privacy, status changes, duplicate handling, admin management and activity history.
+The 33 tests check the requirements from the proposal (login and roles, report submission and routing,
+department privacy, status changes, duplicate handling, admin management, activity history) and show each
+design pattern working.
 GitHub also runs them automatically after every push (see the **Actions** tab).
 
 ---
@@ -180,12 +192,13 @@ CampusFix/
 │   ├── __init__.py         creates the Flask app
 │   ├── schema.sql          database tables
 │   ├── db.py               database connection and starting data
-│   ├── services.py         shared rules: routing, status changes, duplicates, statistics
+│   ├── services.py         shared helpers: validation, routing lookup, duplicates, statistics
 │   ├── security.py         login sessions, role checks, form protection
 │   ├── auth.py             login, registration, logout
 │   ├── student.py          student panel
 │   ├── department.py       department panel
 │   ├── admin.py            admin panel
+│   ├── patterns/           the six design patterns (one file each)
 │   ├── templates/          HTML pages (one folder per panel)
 │   └── static/             CSS, JavaScript, logo
 ├── tests/                  automated tests

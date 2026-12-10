@@ -19,7 +19,7 @@
   {% set nav = [
     ('student.dashboard', {}, 'bi-grid-1x2', 'Dashboard', None),
     ('student.new_report', {}, 'bi-plus-circle', 'Submit new report', None),
-    ('student.reports', {}, 'bi-card-list', 'Previous reports', None),
+    ('student.reports', {}, 'bi-card-list', 'Previous reports', nav_unread),
     ('student.profile', {}, 'bi-person', 'Profile', None),
   ] %}
 {% elif role == 'department' %}
