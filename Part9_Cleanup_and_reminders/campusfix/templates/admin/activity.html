@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Activity history{% endblock %}
+{% block content %}
+<div class="cf-page-head">
+  <div><h1>Activity history</h1></div>
+  <form class="d-flex gap-2" method="get">
+    <select class="form-select" name="department_id" aria-label="Department">
+      <option value="">All departments</option>
+      {% for d in departments %}<option value="{{ d.department_id }}" {{ 'selected' if dept == d.department_id }}>{{ d.name }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-outline-ink" type="submit">Show</button>
+  </form>
+</div>
+<section class="cf-panel cf-panel-flush">
+  {% if page.items %}
+  <div class="table-responsive">
+    <table class="cf-table">
+      <thead><tr><th>When</th><th>Report</th><th>Change</th><th>Note</th><th>By</th></tr></thead>
+      <tbody>
+      {% for w in page.items %}
+        <tr>
+          <td class="cf-muted text-nowrap">{{ w.created_at|when }}</td>
+          <td class="cf-title-cell">{{ m.tag(w.report_id) }}
+            <a class="d-block mt-1" href="{{ url_for('admin.report_detail', report_id=w.report_id) }}">{{ w.title }}</a>
+            <span class="cf-sub">{{ w.department_name }}</span></td>
+          <td class="text-nowrap">
+            {% if w.old_status is none %}Submitted <i class="bi bi-arrow-right-short" aria-label="to"></i> {{ m.status(w.new_status) }}
+            {% elif w.old_status == w.new_status %}<span class="cf-muted">Progress note</span>
+            {% else %}{{ w.old_status }} <i class="bi bi-arrow-right-short" aria-label="to"></i> {{ m.status(w.new_status) }}{% endif %}
+          </td>
+          <td style="max-width: 34ch">{{ w.note }}</td>
+          <td>{{ w.user_name }}<span class="cf-sub">{{ w.user_role|capitalize }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ m.pagination(page) }}
+  {% else %}{{ m.empty('bi-clock-history', 'No activity yet.') }}{% endif %}
+</section>
+{% endblock %}

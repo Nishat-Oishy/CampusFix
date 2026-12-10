@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Department accounts{% endblock %}
+{% block content %}
+<div class="cf-page-head">
+  <div><h1>Department accounts</h1></div>
+  <a class="btn btn-ink" href="{{ url_for('admin.new_account') }}"><i class="bi bi-plus-lg"></i> Add account</a>
+</div>
+<section class="cf-panel cf-panel-flush">
+  {% if accounts %}
+  <div class="table-responsive">
+    <table class="cf-table">
+      <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>State</th><th>Created</th><th></th></tr></thead>
+      <tbody>
+      {% for a in accounts %}
+        <tr>
+          <td class="cf-title-cell"><strong>{{ a.name }}</strong></td>
+          <td>{{ a.email }}</td>
+          <td>{{ a.department_name }}</td>
+          <td>{% if a.is_active and a.department_active %}<span class="cf-status done">Can log in</span>
+              {% elif not a.is_active %}<span class="cf-status waiting">Deactivated</span>
+              {% else %}<span class="cf-status waiting">Department deactivated</span>{% endif %}</td>
+          <td class="cf-muted">{{ a.created_at|when }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-ink" href="{{ url_for('admin.edit_account', user_id=a.user_id) }}">Edit</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ m.empty('bi-person-badge', 'No department accounts yet.') }}{% endif %}
+</section>
+{% endblock %}

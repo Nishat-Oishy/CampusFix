@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ report.report_id|code }}{% endblock %}
+{% block content %}
+<p class="mb-2"><a href="{{ url_for('department.tasks') }}"><i class="bi bi-chevron-left"></i> Assigned reports</a></p>
+<div class="cf-page-head">
+  <div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">{{ m.tag(report.report_id, large=true) }} {{ m.status(report.status) }} {{ m.affected(report.affected) }}</div>
+    <h1>{{ report.title }}</h1>
+    <p>{{ report|location }}</p>
+  </div>
+</div>
+
+{% if reminders and report.status != 'Completed' %}
+<section class="cf-reminder mb-4" aria-label="Reminders from admin">
+  <i class="bi bi-alarm" aria-hidden="true"></i>
+  <div>
+    {% for r in reminders %}
+      <p class="mb-1"><strong>Admin reminder, {{ r.created_at|ago }}:</strong> {{ r.message }}</p>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="cf-panel">
+  <h2 class="visually-hidden">Progress</h2>
+  {{ m.route(report, timeline) }}
+</section>
+
+<div class="row g-4 mt-0">
+  <div class="col-lg-7">
+    <section class="cf-panel">
+      <h2 class="mb-3">Task details</h2>
+      <dl class="cf-facts mb-4">
+        <div><dt>Category</dt><dd>{{ m.category(report.category_name) }}</dd></div>
+        <div><dt>Submitted</dt><dd>{{ report.created_at|when }}</dd></div>
+        <div><dt>Students who reported it</dt><dd>{{ report.affected }}</dd></div>
+        <div><dt>Reporter</dt><dd class="cf-muted fw-normal">Hidden for privacy</dd></div>
+      </dl>
+      <h3>Description</h3>
+      <p class="cf-description">{{ report.description }}</p>
+    </section>
+
+    {% if report.status == 'Waiting' %}
+    <section class="cf-panel">
+      <h2>Start work</h2>
+      <form method="post" action="{{ url_for('department.start', report_id=report.report_id) }}">
+        {{ m.csrf() }}
+        <label class="form-label" for="start-note">Note for the student <span class="cf-muted fw-normal">(optional)</span></label>
+        <textarea class="form-control mb-3" id="start-note" name="note" rows="2" maxlength="1000"
+                  placeholder="e.g. Technician will visit before 2 PM."></textarea>
+        <button class="btn btn-ink" type="submit"><i class="bi bi-play-fill"></i> Start work</button>
+      </form>
+    </section>
+    {% elif report.status == 'On Work' %}
+    <section class="cf-panel">
+      <h2>Update the student</h2>
+      <form method="post" action="{{ url_for('department.note', report_id=report.report_id) }}" class="mb-4">
+        {{ m.csrf() }}
+        <label class="form-label" for="progress-note">Progress note</label>
+        <textarea class="form-control mb-2" id="progress-note" name="note" rows="2" maxlength="1000" required
+                  placeholder="e.g. Waiting for a replacement part."></textarea>
+        <button class="btn btn-outline-ink" type="submit">Add note</button>
+      </form>
+      <h2>Mark as completed</h2>
+      <form method="post" action="{{ url_for('department.complete', report_id=report.report_id) }}"
+            data-confirm="Mark {{ report.report_id|code }} as completed? This cannot be undone.">
+        {{ m.csrf() }}
+        <label class="form-label" for="done-note">Completion note</label>
+        <textarea class="form-control mb-2" id="done-note" name="note" rows="3" maxlength="1000" minlength="5" required
+                  placeholder="What was fixed, replaced or cleaned."></textarea>
+        <button class="btn btn-success" type="submit"><i class="bi bi-check2-circle"></i> Mark as completed</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+  <div class="col-lg-5">
+    <section class="cf-panel h-100">
+      <h2 class="mb-3">Updates</h2>
+      {{ m.timeline(timeline) }}
+    </section>
+  </div>
+</div>
+{% endblock %}
