@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Task history{% endblock %}
+{% block content %}
+<div class="cf-page-head"><div><h1>Task history</h1><p>Every status change and note your department has recorded, newest first.</p></div></div>
+<section class="cf-panel cf-panel-flush">
+  {% if page.items %}
+  <div class="table-responsive">
+    <table class="cf-table">
+      <thead><tr><th>When</th><th>Report</th><th>Update</th><th>Note</th><th>By</th></tr></thead>
+      <tbody>
+      {% for w in page.items %}
+        <tr>
+          <td class="cf-muted text-nowrap">{{ w.created_at|when }}</td>
+          <td class="cf-title-cell">{{ m.tag(w.report_id) }}
+            <a class="d-block mt-1" href="{{ url_for('department.task_detail', report_id=w.report_id) }}">{{ w.title }}</a></td>
+          <td>{% if w.old_status == w.new_status %}<span class="cf-muted">Progress note</span>
+              {% else %}{{ m.status(w.new_status) }}{% endif %}</td>
+          <td style="max-width: 32ch">{{ w.note or '' }}</td>
+          <td class="cf-muted">{{ w.user_name }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ m.pagination(page) }}
+  {% else %}
+    {{ m.empty('bi-clock-history', 'No updates yet. Start a waiting task to begin your history.') }}
+  {% endif %}
+</section>
+{% endblock %}
