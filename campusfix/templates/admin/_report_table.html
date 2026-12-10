@@ -1,0 +1,26 @@
+{# Shared report table for "All reports" and "Department-wise reports". Needs: page, m #}
+{% import "_macros.html" as m %}
+{% if page.items %}
+<div class="table-responsive">
+  <table class="cf-table">
+    <thead><tr><th>Report</th><th>Problem</th><th>Student</th><th>Department</th><th>Students</th><th>Status</th><th>Submitted</th></tr></thead>
+    <tbody>
+    {% for r in page.items %}
+      <tr>
+        <td>{{ m.tag(r.report_id) }}</td>
+        <td class="cf-title-cell"><a href="{{ url_for('admin.report_detail', report_id=r.report_id) }}">{{ r.title }}</a>
+          <span class="cf-sub">{{ m.category(r.category_name) }}, {{ r|location }}</span></td>
+        <td>{{ r.student_name }}<span class="cf-sub">{{ r.student_code }}</span></td>
+        <td>{{ r.department_name }}</td>
+        <td>{{ m.affected(r.affected) }}</td>
+        <td>{{ m.status(r.status) }}</td>
+        <td class="cf-muted text-nowrap">{{ r.created_at|when }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ m.pagination(page) }}
+{% else %}
+  {{ m.empty('bi-search', 'No reports match these filters.') }}
+{% endif %}

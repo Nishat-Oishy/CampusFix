@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Department-wise reports{% endblock %}
+{% block content %}
+<div class="cf-page-head"><div><h1>Department-wise reports</h1><p>Pick a department to see only the reports routed to it.</p></div></div>
+
+<nav class="cf-tabs" aria-label="Departments">
+  {% for d in departments %}
+    <a href="{{ url_for('admin.department_reports', department_id=d.department_id) }}"
+       class="{{ 'active' if d.department_id == department.department_id }}">{{ d.name }}{% if not d.is_active %} (deactivated){% endif %}</a>
+  {% endfor %}
+</nav>
+
+<section class="cf-panel">
+  <div class="cf-panel-head"><h2>{{ department.name }}</h2>
+    <span class="cf-muted small">{{ department.description }}</span></div>
+  {{ m.strip(counts, links={
+      'Waiting': url_for('admin.department_reports', department_id=department.department_id, status='Waiting'),
+      'On Work': url_for('admin.department_reports', department_id=department.department_id, status='On Work'),
+      'Completed': url_for('admin.department_reports', department_id=department.department_id, status='Completed')},
+    total_label='reports received') }}
+</section>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
+  <h2 class="mb-0">{{ status or 'All' }} reports</h2>
+  {% if status %}<a href="{{ url_for('admin.department_reports', department_id=department.department_id) }}">Show all statuses</a>{% endif %}
+</div>
+<section class="cf-panel cf-panel-flush">
+  {% include "admin/_report_table.html" %}
+</section>
+{% endblock %}
