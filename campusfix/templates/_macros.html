@@ -1,0 +1,116 @@
+{# Small building blocks used by every panel. #}
+
+{% macro status(value) -%}
+  <span class="cf-status {{ value|status_class }}">{{ value }}</span>
+{%- endmacro %}
+
+{% macro category(name) -%}
+  <span class="cf-cat {{ name|category_class }}">{{ name }}</span>
+{%- endmacro %}
+
+{% macro tag(report_id, large=false) -%}
+  <span class="cf-tag{{ ' cf-tag-lg' if large }}">{{ report_id|code }}</span>
+{%- endmacro %}
+
+{% macro affected(n) -%}
+  {% if n and n > 1 %}<span class="cf-affected many" title="Students who reported this problem"><i class="bi bi-people"></i> {{ n }} students</span>
+  {% else %}<span class="cf-affected"><i class="bi bi-person"></i> 1 student</span>{% endif %}
+{%- endmacro %}
+
+{% macro field_error(errors, name) -%}
+  {% if errors.get(name) %}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro invalid(errors, name) -%}{{ ' is-invalid' if errors.get(name) }}{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+
+{# Stacked bar of Waiting / On Work / Completed with counts. #}
+{% macro strip(counts, links=none, total_label='reports in total') -%}
+  {% set total = counts.total %}
+  <div class="d-flex align-items-baseline gap-2">
+    <span class="cf-strip-total">{{ total }}</span><span class="cf-muted">{{ total_label }}</span>
+  </div>
+  <div class="cf-strip-bar" role="img"
+       aria-label="{{ counts['Waiting'] }} waiting, {{ counts['On Work'] }} on work, {{ counts['Completed'] }} completed">
+    {% if total %}
+      <span class="waiting" style="width: {{ counts['Waiting']|percent(total) }}%"></span>
+      <span class="onwork" style="width: {{ counts['On Work']|percent(total) }}%"></span>
+      <span class="done" style="width: {{ counts['Completed']|percent(total) }}%"></span>
+    {% endif %}
+  </div>
+  <ul class="cf-legend">
+    {% for key, cls in [('Waiting', 'waiting'), ('On Work', 'onwork'), ('Completed', 'done')] %}
+      <li class="{{ cls }}">
+        {% if links %}<a href="{{ links[key] }}"><strong>{{ counts[key] }}</strong> {{ key|lower }}</a>
+        {% else %}<span><strong>{{ counts[key] }}</strong> {{ key|lower }}</span>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{%- endmacro %}
+
+{# The route a report travels: Waiting, On Work, Completed. #}
+{% macro route(report, timeline) -%}
+  {% set ns = namespace(onwork=none, done=none) %}
+  {% for entry in timeline %}
+    {% if entry.new_status == 'On Work' and entry.old_status == 'Waiting' %}{% set ns.onwork = entry.created_at %}{% endif %}
+    {% if entry.new_status == 'Completed' %}{% set ns.done = entry.created_at %}{% endif %}
+  {% endfor %}
+  {% set at = {'Waiting': 1, 'On Work': 2, 'Completed': 3}[report.status] %}
+  <ol class="cf-route at-{{ at }}" data-route aria-label="Report progress: {{ report.status }}">
+    {% for step, label, when in [(1, 'Waiting', report.created_at), (2, 'On Work', ns.onwork), (3, 'Completed', ns.done)] %}
+      {% set state = 'passed' if step < at else ('here' if step == at else 'future') %}
+      <li class="{{ state }}" {% if state == 'here' %}aria-current="step"{% endif %}>
+        <span class="stop">{% if state == 'passed' %}<i class="bi bi-check-lg"></i>{% elif state == 'here' and step == 3 %}<i class="bi bi-check-lg"></i>{% endif %}</span>
+        <span class="label">{{ label }}</span>
+        <span class="time">{{ when|when if when else ('Next' if step == at + 1 else '') }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+{%- endmacro %}
+
+{# Status history. viewer_id marks the viewing student's own entries as "You". #}
+{% macro timeline(entries, viewer_id=none) -%}
+  <ol class="cf-timeline">
+    {% for entry in entries %}
+      <li class="{{ entry.new_status|status_class }}">
+        <strong>
+          {% if entry.old_status is none %}Report submitted
+          {% elif entry.old_status == entry.new_status %}Progress note
+          {% else %}Status changed to {{ entry.new_status }}{% endif %}
+        </strong>
+        <div class="cf-when">
+          {{ entry.created_at|when }}, by
+          {% if viewer_id and entry.updated_by == viewer_id %}you{% else %}{{ entry.user_name }}{% endif %}
+        </div>
+        {% if entry.note %}<p class="cf-note">{{ entry.note }}</p>{% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+{%- endmacro %}
+
+{% macro pagination(page) -%}
+  {% if page.pages > 1 %}
+  <nav class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-3 border-top"
+       aria-label="Pages">
+    <span class="cf-muted small">Page {{ page.page }} of {{ page.pages }}, {{ page.total }} in total</span>
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {{ 'disabled' if not page.has_prev }}">
+        <a class="page-link" href="{{ page_url(page.page - 1) if page.has_prev else '#' }}">Previous</a></li>
+      {% for n in range(1, page.pages + 1) %}
+        {% if n == 1 or n == page.pages or (n - page.page)|abs <= 2 %}
+          <li class="page-item {{ 'active' if n == page.page }}"><a class="page-link" href="{{ page_url(n) }}">{{ n }}</a></li>
+        {% elif (n - page.page)|abs == 3 %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if not page.has_next }}">
+        <a class="page-link" href="{{ page_url(page.page + 1) if page.has_next else '#' }}">Next</a></li>
+    </ul>
+  </nav>
+  {% endif %}
+{%- endmacro %}
+
+{% macro empty(icon, text) -%}
+  <div class="cf-empty"><i class="bi {{ icon }}" aria-hidden="true"></i>{{ text }}{{ caller() if caller }}</div>
+{%- endmacro %}
