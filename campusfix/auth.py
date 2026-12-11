@@ -8,13 +8,12 @@ from werkzeug.security import generate_password_hash
 from .db import get_db, now
 from .patterns.factory import UserFactory
 from .security import USER_QUERY, home_url
-from .services import clean
+from .services import EMAIL_DOMAIN, clean, email_error
 
 bp = Blueprint("auth", __name__)
 
 ROLES = {"student": "Student", "department": "Department", "admin": "Admin"}
 PANEL_PREFIX = {"student": "/student", "department": "/department", "admin": "/admin"}
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 STUDENT_ID_RE = re.compile(r"^[A-Za-z0-9-]{5,20}$")
 
 
@@ -72,8 +71,8 @@ def register():
             errors["name"] = "Enter your full name."
         if not STUDENT_ID_RE.match(student_id):
             errors["student_id"] = "Enter your student ID (5 to 20 letters or digits)."
-        if not EMAIL_RE.match(email) or len(email) > 120:
-            errors["email"] = "Enter a valid email address."
+        if email_error(email):
+            errors["email"] = email_error(email)
         if len(academic_dept) > 60:
             errors["academic_dept"] = "Keep this under 60 characters."
         if len(password) < 8:
@@ -101,7 +100,7 @@ def register():
                     flash("Your account is ready. Log in to submit your first report.", "success")
                     return redirect(url_for("auth.login", role="student"))
 
-    return render_template("auth/register.html", form=form, errors=errors)
+    return render_template("auth/register.html", form=form, errors=errors, email_domain=EMAIL_DOMAIN)
 
 
 @bp.route("/logout", methods=["POST"])

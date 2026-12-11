@@ -18,10 +18,10 @@ from flask import g
 from werkzeug.exceptions import NotFound
 
 from ..db import get_db, now
-from ..services import (NEXT_STATUS, OPEN_STATUSES, RuleError, find_similar, report_timeline,
-                        route_category, validate_report_form)
-from .observer import NOTE_ADDED, STATUS_CHANGED, SUBMITTED, ReportEvent, ReportSubject, StatusHistoryRecorder, \
-    StudentNotifier
+from ..services import (NEXT_STATUS, OPEN_STATUSES, REMINDER_GAP_MINUTES, RuleError, find_similar,
+                        report_timeline, route_category, validate_report_form)
+from .observer import (NOTE_ADDED, REMINDER_SENT, STATUS_CHANGED, SUBMITTED, DepartmentNotifier, ReportEvent,
+                       ReportSubject, StatusHistoryRecorder, StudentNotifier)
 from .proxy import ReportAccessProxy, ReportRepository
 
 
@@ -33,6 +33,7 @@ class ReportService:
         self.events = ReportSubject()
         self.events.attach(StatusHistoryRecorder(db))
         self.events.attach(StudentNotifier(db))
+        self.events.attach(DepartmentNotifier(db))
 
     # ---- reading --------------------------------------------------------------
 
@@ -126,7 +127,38 @@ class ReportService:
                                        report["status"], new_status, note, stamp))
         self.db.commit()
 
-    # ---- notifications (filled by the StudentNotifier observer) ----------------
+    # ---- admin actions ----------------------------------------------------------
+
+    def send_reminder(self, admin, report, message=""):
+        """Remind the report's department about a task that is waiting too long."""
+        message = " ".join((message or "").split())
+        if report["status"] not in OPEN_STATUSES:
+            raise RuleError("This report is already completed, so no reminder is needed.")
+        if len(message) > 300:
+            raise RuleError("Keep the reminder under 300 characters.")
+        if not message:
+            message = "Please start work on this report or update its progress."
+        recent = self.db.execute(
+            "SELECT 1 FROM reminders WHERE report_id = ?"
+            " AND julianday('now', 'localtime') - julianday(created_at) < ? / 1440.0",
+            (report["report_id"], REMINDER_GAP_MINUTES)).fetchone()
+        if recent:
+            raise RuleError(f"A reminder for this report was sent less than {REMINDER_GAP_MINUTES} minutes ago.")
+        stamp = now()
+        self.db.execute(
+            "INSERT INTO reminders (report_id, department_id, sent_by, message, created_at) VALUES (?, ?, ?, ?, ?)",
+            (report["report_id"], report["department_id"], admin.user_id, message, stamp))
+        # DESIGN PATTERN: Observer - DepartmentNotifier delivers it to the department's accounts.
+        self.events.notify(ReportEvent(REMINDER_SENT, report["report_id"], report["title"], admin,
+                                       report["status"], report["status"], message, stamp))
+        self.db.commit()
+
+    def reminders_for(self, report_id):
+        return self.db.execute(
+            "SELECT m.*, u.name AS sender FROM reminders m JOIN users u ON u.user_id = m.sent_by"
+            " WHERE m.report_id = ? ORDER BY m.created_at DESC, m.reminder_id DESC", (report_id,)).fetchall()
+
+    # ---- notifications (filled by the StudentNotifier and DepartmentNotifier observers) ----
 
     def unread_notifications(self, user, limit=6):
         return self.db.execute(

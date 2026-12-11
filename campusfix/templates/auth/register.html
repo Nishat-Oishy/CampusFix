@@ -2,8 +2,7 @@
 {% from "_macros.html" import field_error, invalid %}
 {% block title %}Create student account{% endblock %}
 {% block content %}
-<h2 class="mb-1">Create your student account</h2>
-<p class="cf-muted mb-4">You need an account to report a problem and follow its progress.</p>
+<h2 class="mb-4">Create your student account</h2>
 
 <form method="post" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -30,7 +29,7 @@
   <div class="mb-3">
     <label class="form-label" for="email">Email</label>
     <input class="form-control{{ invalid(errors, 'email') }}" type="email" id="email" name="email"
-           value="{{ form.get('email', '') }}" autocomplete="email" required>
+           value="{{ form.get('email', '') }}" autocomplete="email" placeholder="you{{ email_domain }}" required>
     {{ field_error(errors, 'email') }}
   </div>
   <div class="row g-3 mb-4">

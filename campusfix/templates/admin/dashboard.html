@@ -5,7 +5,6 @@
 <div class="cf-page-head">
   <div>
     <h1>Dashboard overview</h1>
-    <p>Every report on campus, and how each department is keeping up.</p>
   </div>
   <a class="btn btn-ink" href="{{ url_for('admin.analysis') }}"><i class="bi bi-bar-chart"></i> Reports and analysis</a>
 </div>
@@ -16,6 +15,29 @@
       'On Work': url_for('admin.reports', status='On Work'),
       'Completed': url_for('admin.reports', status='Completed')}) }}
 </section>
+
+{% if overdue %}
+<section class="cf-panel cf-panel-flush cf-overdue">
+  <div class="cf-panel-head"><h2><i class="bi bi-alarm"></i> Waiting too long</h2>
+    <span class="cf-muted small">No update for over {{ overdue_hours }} hours</span></div>
+  <div class="table-responsive">
+    <table class="cf-table mt-3">
+      <tbody>
+      {% for r in overdue %}
+        <tr>
+          <td style="width: 1%">{{ m.tag(r.report_id) }}</td>
+          <td class="cf-title-cell"><a href="{{ url_for('admin.report_detail', report_id=r.report_id) }}">{{ r.title }}</a>
+            <span class="cf-sub">{{ r.department_name }}</span></td>
+          <td>{{ m.status(r.status) }}</td>
+          <td class="text-nowrap">No update for {{ r.updated_at|ago|replace(' ago', '') }}</td>
+          <td class="text-end">{{ m.remind_button(r, url_for('admin.dashboard')) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
 
 <section class="cf-panel cf-panel-flush">
   <div class="cf-panel-head"><h2>Department-wise statistics</h2>
@@ -75,7 +97,6 @@
   <div class="col-xl-5">
     <section class="cf-panel cf-panel-flush h-100">
       <div class="cf-panel-head"><h2>Problems many students share</h2></div>
-      <p class="cf-muted small mt-2 mb-0" style="padding: 0 1.25rem">Open reports that other students joined instead of filing a duplicate.</p>
       {% if shared %}
       <table class="cf-table mt-2">
         <tbody>

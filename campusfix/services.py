@@ -11,6 +11,17 @@ STATUSES = ("Waiting", "On Work", "Completed")
 OPEN_STATUSES = ("Waiting", "On Work")
 NEXT_STATUS = {"Waiting": "On Work", "On Work": "Completed"}
 
+# An open report with no update for this many hours counts as "waiting too long".
+OVERDUE_HOURS = 48
+OVERDUE_SQL = (f"r.status IN ('Waiting', 'On Work')"
+               f" AND julianday('now', 'localtime') - julianday(r.updated_at) > {OVERDUE_HOURS} / 24.0")
+# Minutes before the admin can send another reminder about the same report.
+REMINDER_GAP_MINUTES = 10
+
+# Every account uses a North South University email address.
+EMAIL_DOMAIN = "@northsouth.edu"
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
 FLOORS = ["Basement", "Ground"] + [str(n) for n in range(1, 21)] + ["Rooftop"]
 
 # Number of reporting students: the original reporter plus everyone who joined.
@@ -20,6 +31,15 @@ AFFECTED_SQL = ("(1 + (SELECT COUNT(*) FROM report_followers f "
 
 class RuleError(Exception):
     """Raised when an action breaks a rule (shown to the user as a message)."""
+
+
+def email_error(email):
+    """Return the problem with an email address, or None if it can be used."""
+    if not EMAIL_RE.match(email) or len(email) > 120:
+        return "Enter a valid email address."
+    if not email.endswith(EMAIL_DOMAIN):
+        return f"Use an {EMAIL_DOMAIN} email address."
+    return None
 
 
 # ---------------------------------------------------------------- formatting

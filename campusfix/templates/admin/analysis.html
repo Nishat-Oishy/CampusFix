@@ -2,7 +2,7 @@
 {% import "_macros.html" as m %}
 {% block title %}Reports and analysis{% endblock %}
 {% block content %}
-<div class="cf-page-head"><div><h1>Reports and analysis</h1><p>How fast each department responds, what is still pending, and where problems keep happening.</p></div></div>
+<div class="cf-page-head"><div><h1>Reports and analysis</h1></div></div>
 
 <div class="row g-4">
   {% for d in stats %}
@@ -34,7 +34,7 @@
   {% if longest %}
   <div class="table-responsive">
     <table class="cf-table mt-3">
-      <thead><tr><th>Report</th><th>Problem</th><th>Department</th><th>Status</th><th>Open for</th></tr></thead>
+      <thead><tr><th>Report</th><th>Problem</th><th>Department</th><th>Status</th><th>Open for</th><th></th></tr></thead>
       <tbody>
       {% for r in longest %}
         <tr>
@@ -44,6 +44,7 @@
           <td>{{ r.department_name }}</td>
           <td>{{ m.status(r.status) }}</td>
           <td class="text-nowrap">{{ r.created_at|ago|replace(' ago', '') }}</td>
+          <td class="text-end">{{ m.remind_button(r, url_for('admin.analysis')) }}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -66,14 +67,12 @@
   </div>
   <div class="col-lg-6">
     <section class="cf-panel h-100">
-      <h2 class="mb-1">Problem hotspots</h2>
-      <p class="cf-muted small">Locations with the most reports.</p>
+      <h2 class="mb-3">Problem hotspots</h2>
       {% if hotspots %}
       <ol class="mb-3 ps-3">
         {% for h in hotspots %}<li class="mb-1">{{ h|location }} <span class="cf-muted">({{ h.total }} report{{ 's' if h.total != 1 }})</span></li>{% endfor %}
       </ol>
       {% else %}<p class="cf-muted">No reports yet.</p>{% endif %}
-      <p class="mb-0 small"><strong>{{ joined }}</strong> time{{ 's' if joined != 1 }} a student joined an existing report instead of submitting a duplicate.</p>
     </section>
   </div>
 </div>

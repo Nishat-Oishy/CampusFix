@@ -1,8 +1,7 @@
 {% extends "auth/_layout.html" %}
 {% block title %}Log in{% endblock %}
 {% block content %}
-<h2 class="mb-1">Log in</h2>
-<p class="cf-muted mb-4">Choose how you use CampusFix, then enter your email and password.</p>
+<h2 class="mb-4">Log in</h2>
 
 {% if error %}
   <div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-octagon mt-1"></i><div>{{ error }}</div></div>
@@ -35,16 +34,5 @@
 <p class="mt-4 mb-0" data-student-only {% if role != 'student' %}hidden{% endif %}>
   New student? <a href="{{ url_for('auth.register') }}">Create an account</a>
 </p>
-<p class="mt-4 mb-0 cf-muted small" data-staff-only {% if role == 'student' %}hidden{% endif %}>
-  Department and admin accounts are created by the CampusFix admin.
-</p>
 
-{% if config.DEBUG %}
-<div class="cf-demo mt-4">
-  <strong>Demo accounts</strong> (shown only while the app runs in debug mode)<br>
-  Admin: admin@campusfix.edu / Admin@1234<br>
-  Department: it@campusfix.edu / Dept@1234<br>
-  Student (after <code>python init_db.py --demo</code>): student@campusfix.edu / Student@1234
-</div>
-{% endif %}
 {% endblock %}

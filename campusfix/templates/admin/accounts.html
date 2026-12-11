@@ -3,8 +3,8 @@
 {% block title %}Department accounts{% endblock %}
 {% block content %}
 <div class="cf-page-head">
-  <div><h1>Department accounts</h1><p>Each department logs in with its own account and sees only its own reports.</p></div>
-  <a class="btn btn-ink" href="{{ url_for('admin.new_account') }}"><i class="bi bi-plus-lg"></i> New account</a>
+  <div><h1>Department accounts</h1></div>
+  <a class="btn btn-ink" href="{{ url_for('admin.new_account') }}"><i class="bi bi-plus-lg"></i> Add account</a>
 </div>
 <section class="cf-panel cf-panel-flush">
   {% if accounts %}
