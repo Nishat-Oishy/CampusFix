@@ -1,0 +1,11 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    {% set kind = {'success': 'success', 'danger': 'danger', 'warning': 'warning'}.get(category, 'info') %}
+    {% set icon = {'success': 'bi-check-circle', 'danger': 'bi-exclamation-octagon', 'warning': 'bi-exclamation-triangle'}.get(category, 'bi-info-circle') %}
+    <div class="alert alert-{{ kind }} alert-dismissible d-flex gap-2 align-items-start" role="alert">
+      <i class="bi {{ icon }} mt-1" aria-hidden="true"></i>
+      <div>{{ message }}</div>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+  {% endfor %}
+{% endwith %}
