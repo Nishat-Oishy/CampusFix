@@ -30,10 +30,10 @@ def form(data):
 
 def test_factory_builds_the_right_user_class(app, student):
     with app.app_context():
-        assert isinstance(load_user("test@campusfix.edu"), Student)
-        assert isinstance(load_user("it@campusfix.edu"), DepartmentUser)
-        assert isinstance(load_user("admin@campusfix.edu"), Admin)
-        assert load_user("it@campusfix.edu").home_endpoint == "department.dashboard"
+        assert isinstance(load_user("test@northsouth.edu"), Student)
+        assert isinstance(load_user("it@northsouth.edu"), DepartmentUser)
+        assert isinstance(load_user("admin@northsouth.edu"), Admin)
+        assert load_user("it@northsouth.edu").home_endpoint == "department.dashboard"
 
 
 def test_factory_rejects_unknown_role():
@@ -45,8 +45,8 @@ def test_department_user_cannot_log_in_when_department_is_off(app):
     with app.app_context():
         db = get_db()
         db.execute("UPDATE departments SET is_active = 0 WHERE department_id = 1")
-        assert load_user("it@campusfix.edu").can_log_in() is False
-        assert load_user("admin@campusfix.edu").can_log_in() is True
+        assert load_user("it@northsouth.edu").can_log_in() is False
+        assert load_user("admin@northsouth.edu").can_log_in() is True
 
 
 # ---------------------------------------------------------------- Strategy
@@ -97,15 +97,15 @@ def test_proxy_checks_access_and_hides_identity(app, student):
     make_student(app, 2)
     with app.app_context():
         service = ReportService(get_db())
-        full = service.report_for(load_user("admin@campusfix.edu"), 1)
+        full = service.report_for(load_user("admin@northsouth.edu"), 1)
         assert full["student_code"] == "2321000099"
-        for_department = service.report_for(load_user("it@campusfix.edu"), 1)
+        for_department = service.report_for(load_user("it@northsouth.edu"), 1)
         assert "student_code" not in for_department and "student_name" not in for_department
         with pytest.raises(Forbidden):
-            service.report_for(load_user("cleaning@campusfix.edu"), 1)
+            service.report_for(load_user("cleaning@northsouth.edu"), 1)
         with pytest.raises(Forbidden):
-            service.report_for(load_user("s2@campusfix.edu"), 1)
-        assert service.report_for(load_user("test@campusfix.edu"), 1)["is_owner"] is True
+            service.report_for(load_user("s2@northsouth.edu"), 1)
+        assert service.report_for(load_user("test@northsouth.edu"), 1)["is_owner"] is True
 
 
 # ---------------------------------------------------------------- Observer
@@ -118,7 +118,7 @@ def test_observer_notifies_reporter_and_followers_not_the_actor(app, student):
     with app.app_context():
         rows = get_db().execute("SELECT u.email, n.message FROM notifications n"
                                 " JOIN users u ON u.user_id = n.user_id ORDER BY u.email").fetchall()
-        assert [r["email"] for r in rows] == ["s2@campusfix.edu", "test@campusfix.edu"]
+        assert [r["email"] for r in rows] == ["s2@northsouth.edu", "test@northsouth.edu"]
         assert "is now On Work" in rows[0]["message"]
         history = get_db().execute("SELECT new_status FROM work_updates WHERE report_id = 1"
                                    " ORDER BY update_id").fetchall()
@@ -143,7 +143,7 @@ def test_new_observers_can_be_attached_without_changing_the_facade(app, student)
         service = ReportService(get_db())
         spy = Spy()
         service.events.attach(spy)
-        desk = load_user("it@campusfix.edu")
+        desk = load_user("it@northsouth.edu")
         service.start_work(desk, service.report_for(desk, 1), "Started")
         assert len(spy.events) == 1 and isinstance(spy.events[0], ReportEvent)
         assert spy.events[0].kind == STATUS_CHANGED and spy.events[0].new_status == "On Work"
@@ -154,12 +154,24 @@ def test_new_observers_can_be_attached_without_changing_the_facade(app, student)
 def test_facade_submit_report_does_everything_in_one_call(app, student):
     with app.app_context():
         service = ReportService(get_db())
-        report_id, errors = service.submit_report(load_user("test@campusfix.edu"), form(REPORT))
+        report_id, errors = service.submit_report(load_user("test@northsouth.edu"), form(REPORT))
         assert errors == {}
         report = get_db().execute("SELECT * FROM reports WHERE report_id = ?", (report_id,)).fetchone()
         assert report["status"] == "Waiting" and report["department_id"] == 1  # routed
         history = get_db().execute("SELECT COUNT(*) FROM work_updates WHERE report_id = ?",
                                    (report_id,)).fetchone()[0]
         assert history == 1  # recorded by the observer
-        _, errors = service.submit_report(load_user("test@campusfix.edu"), form(dict(REPORT, category_id="")))
+        _, errors = service.submit_report(load_user("test@northsouth.edu"), form(dict(REPORT, category_id="")))
         assert "category_id" in errors
+
+
+def test_department_notifier_was_added_as_a_new_observer(app, student):
+    student.post("/student/reports/new", REPORT)
+    with app.app_context():
+        service = ReportService(get_db())
+        admin = load_user("admin@northsouth.edu")
+        service.send_reminder(admin, service.report_for(admin, 1), "Please check today.")
+        rows = get_db().execute("SELECT u.email FROM notifications n JOIN users u ON u.user_id = n.user_id").fetchall()
+        assert [r["email"] for r in rows] == ["it@northsouth.edu"]
+        history = get_db().execute("SELECT COUNT(*) FROM work_updates WHERE report_id = 1").fetchone()[0]
+        assert history == 1  # the reminder is not written into the status history

@@ -13,7 +13,7 @@ CampusFix uses **6 design patterns** from the CSE327 course. Each one is in its 
 | 5 | Proxy | 15 | Report access rules and student privacy (NFR-11) must never be skipped | `patterns/proxy.py` | every report detail page and department action |
 | 6 | Builder | 17 | Report search queries have many optional parts | `patterns/builder.py` | every report list |
 
-The automated tests in `tests/test_design_patterns.py` show each pattern working (11 tests).
+The automated tests in `tests/test_design_patterns.py` show each pattern working (12 tests).
 
 ---
 
@@ -59,6 +59,8 @@ two students share moves to the top.
 **Problem.** When a report is submitted, changes status or gets a note, two things must happen: the change is
 saved in the status history (FR-17, FR-25), and the student who reported it **plus every student who
 joined it** must be told (FR-11). New reactions (email, SMS) would otherwise mean editing the status code again.
+Admin reminders show this: they needed a new reaction (tell the department), and it was added as one more
+observer without changing the code that sends events.
 
 **Solution.** `ReportSubject` keeps a list of observers. The facade sends one `ReportEvent` to the subject,
 and every attached observer reacts in its own way.
@@ -67,7 +69,7 @@ and every attached observer reacts in its own way.
 | --- | --- |
 | Subject | `ReportSubject` (`attach`, `detach`, `notify`) |
 | Observer (interface) | `ReportObserver` (`update`) |
-| Concrete observers | `StatusHistoryRecorder` (writes `work_updates`), `StudentNotifier` (writes `notifications`) |
+| Concrete observers | `StatusHistoryRecorder` (writes `work_updates`), `StudentNotifier` (tells students), `DepartmentNotifier` (tells the department about admin reminders) |
 | Event | `ReportEvent` |
 
 ```mermaid
@@ -83,15 +85,17 @@ classDiagram
     ReportSubject o-- "many" ReportObserver
     ReportObserver <|-- StatusHistoryRecorder
     ReportObserver <|-- StudentNotifier
+    ReportObserver <|-- DepartmentNotifier
 ```
 
 **Where:** `campusfix/patterns/observer.py` (whole file). Observers are attached in
-`ReportService.__init__` (`patterns/facade.py`) and events are sent from `submit_report`, `add_note` and
-`_change_status`. The `notifications` table was added for this pattern (`schema.sql`).
+`ReportService.__init__` (`patterns/facade.py`) and events are sent from `submit_report`, `add_note`,
+`_change_status` and `send_reminder`. The `notifications` table was added for this pattern (`schema.sql`).
 
-**Show it:** log in as `student2@campusfix.edu`, join CF-00001 → log in as the IT department, add a note
+**Show it:** log in as `student2@northsouth.edu`, join CF-00001 → log in as the IT department, add a note
 to CF-00001 → log in as both students: each sees **New updates on your reports** on the dashboard and a
-**New update** badge in the report list.
+**New update** badge in the report list. For reminders: log in as admin → Dashboard overview → **Send reminder**
+next to a report in "Waiting too long" → log in as that department: the reminder is on its dashboard.
 
 ---
 
@@ -145,7 +149,7 @@ the subsystems.
 
 | Role | Class or module |
 | --- | --- |
-| Facade | `ReportService` (`submit_report`, `join_report`, `start_work`, `complete_work`, `add_note`, `report_for`, ...) |
+| Facade | `ReportService` (`submit_report`, `join_report`, `start_work`, `complete_work`, `add_note`, `send_reminder`, `report_for`, ...) |
 | Subsystems | `validate_report_form`, `route_category`, `find_similar` (`services.py`); `ReportRepository`, `ReportAccessProxy`; `ReportSubject` and observers; the database |
 | Clients | `student.py`, `department.py`, `admin.py` |
 
@@ -214,7 +218,7 @@ The admin's page for the same report shows the student's name, ID and email.
 ## 6. Builder (Lecture 17)
 
 **Problem.** Report lists need an SQL query with many optional parts: whose reports, status, department,
-category, search text, order, and whether student identity columns may be included. Writing that SQL by
+search text, order, and whether student identity columns may be included. Writing that SQL by
 hand in each page repeats code and invites mistakes.
 
 **Solution.** `ReportQueryBuilder` collects the parts one call at a time; `build()` returns the finished
@@ -231,7 +235,6 @@ query = (ReportQueryBuilder()
          .with_student_identity()
          .with_status(status)
          .in_department(dept)
-         .in_category(category)
          .matching(query_text, include_student=True)
          .sorted_by(strategy)
          .build())

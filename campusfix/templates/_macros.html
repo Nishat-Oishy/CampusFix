@@ -114,3 +114,13 @@
 {% macro empty(icon, text) -%}
   <div class="cf-empty"><i class="bi {{ icon }}" aria-hidden="true"></i>{{ text }}{{ caller() if caller }}</div>
 {%- endmacro %}
+
+{# Admin: one-click reminder to the department (with the default message). #}
+{% macro remind_button(report, back) -%}
+  <form method="post" action="{{ url_for('admin.remind', report_id=report.report_id) }}" class="d-inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ back }}">
+    <button class="btn btn-sm btn-signal text-nowrap" type="submit"><i class="bi bi-alarm"></i> Send reminder</button>
+  </form>
+  {% if report.last_reminder %}<span class="cf-sub">Reminded {{ report.last_reminder|ago }}</span>{% endif %}
+{%- endmacro %}

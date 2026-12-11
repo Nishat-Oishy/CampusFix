@@ -28,6 +28,7 @@ updates its progress, and the admin monitors everything from one dashboard.
 - One login page with three options: **Student**, **Department** and **Admin**.
 - The server checks the role stored on the account, not only the tab the user picked.
 - Students register themselves. Department accounts are created by the admin.
+- Every account uses an **@northsouth.edu** email address; other addresses are refused.
 - Every page is protected by role: a student cannot open admin or department pages.
 
 ### Student panel (FR-06 to FR-12)
@@ -44,18 +45,31 @@ updates its progress, and the admin monitors everything from one dashboard.
 - **Dashboard** with total assigned, waiting, ongoing and completed tasks.
 - **Assigned reports**, **Waiting tasks**, **Ongoing tasks** and **Completed tasks** lists, with search.
 - Change status **Waiting → On Work → Completed**, add progress notes, and write a completion note.
-- **Task history** of every update the department made, and **Profile** with password change.
+- **Task history** of every update made on the department's reports, and **Profile** with password change.
+- **Reminders from admin** appear on the dashboard, with a badge in the menu and on the task, and as a
+  banner on the task page.
 - **Privacy (NFR-11):** a department never sees the student's name, student ID or email. It works with the Report ID only.
 
 ### Admin panel (FR-19 to FR-25)
 - **Dashboard overview** with total, waiting, on-work and completed counts and department-wise statistics.
-- **All reports** with search (Report ID, title, room, student name or ID), filters and sorting.
+- **Waiting too long**: open reports with no update for over 48 hours are listed on the dashboard. The admin
+  clicks **Send reminder** (also on "Reports and analysis" and on every open report, with an optional message),
+  and the department's accounts receive it.
+- **All reports** with search (Report ID, title, room, student name or ID), status and department filters, and sorting.
 - **Department-wise reports** for one selected department.
-- **Manage departments**: create, edit, deactivate, and choose which department receives each category.
-- **Department accounts**: create accounts, edit them, reset passwords, switch login on or off.
+- **Manage departments**: **Add department** opens one form that creates the department, the category whose
+  reports it receives (a new category, or an existing one moved to it), and its login account. Departments can
+  also be edited, deactivated or deleted, and **Category routing** moves a category to another department.
+  A department can be deleted only if it receives no category and has never received a report; otherwise it is
+  deactivated, so the history stays complete.
+- **Department accounts**: one department can have several accounts. **Add account** (on this page, next to each
+  department under Manage departments, and on each account's edit page) adds one; accounts can also be edited,
+  given a new password, switched off without affecting the rest of the department, or deleted if they have
+  no work in the history.
 - **Reports and analysis**: received, waiting and completed per department, average time to complete,
   reports pending the longest, last update time, reports by category and problem hotspots.
 - **Activity history**: every submission, status change and note, with who did it and when.
+- **Profile**: the admin's account details and password change.
 
 ### Duplicate reports (extra feature)
 When many students see the same problem, they used to file the same complaint again and again.
@@ -71,7 +85,8 @@ CampusFix stops this before it happens:
    (`nac` and `NAC`, `Room 501` and `501`).
 
 This needs one table that is not in the proposal's ER diagram: `report_followers (report_id, student_user_id, created_at)`.
-The "New updates" feature adds a second one: `notifications (notification_id, user_id, report_id, message, is_read, created_at)`.
+The "New updates" feature adds a second one: `notifications (notification_id, user_id, report_id, message, is_read, created_at)`,
+and admin reminders a third: `reminders (reminder_id, report_id, department_id, sent_by, message, created_at)`.
 
 ---
 
@@ -143,14 +158,15 @@ Choose the matching tab on the login page.
 
 | Login tab | Email | Password |
 | --- | --- | --- |
-| Admin | admin@campusfix.edu | Admin@1234 |
-| Department (IT) | it@campusfix.edu | Dept@1234 |
-| Department (Maintenance) | maintenance@campusfix.edu | Dept@1234 |
-| Department (Cleaning) | cleaning@campusfix.edu | Dept@1234 |
-| Student (with `--demo`) | student@campusfix.edu | Student@1234 |
-| Student (with `--demo`) | student2@campusfix.edu | Student@1234 |
+| Admin | admin@northsouth.edu | Admin@1234 |
+| Department (IT) | it@northsouth.edu | Dept@1234 |
+| Department (Maintenance) | maintenance@northsouth.edu | Dept@1234 |
+| Department (Cleaning) | cleaning@northsouth.edu | Dept@1234 |
+| Student (with `--demo`) | student@northsouth.edu | Student@1234 |
+| Student (with `--demo`) | student2@northsouth.edu | Student@1234 |
 
-These passwords are public in this README. Change them before anyone else uses the site.
+These passwords are public in this README. Change them before anyone else uses the site: the admin under
+**Profile**, each department account under **Department accounts**.
 
 ---
 
@@ -174,7 +190,7 @@ Codespaces is free for personal accounts up to a monthly limit. Stop the codespa
 ```bash
 python -m pytest
 ```
-The 33 tests check the requirements from the proposal (login and roles, report submission and routing,
+The 47 tests check the requirements from the proposal (login and roles, report submission and routing,
 department privacy, status changes, duplicate handling, admin management, activity history) and show each
 design pattern working.
 GitHub also runs them automatically after every push (see the **Actions** tab).

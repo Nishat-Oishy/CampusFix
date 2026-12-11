@@ -15,7 +15,7 @@ TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 # Accounts created the first time the app starts. Change these passwords
 # (or set the environment variables) before showing the site to anyone else.
-ADMIN_EMAIL = "admin@campusfix.edu"
+ADMIN_EMAIL = "admin@northsouth.edu"
 ADMIN_PASSWORD = os.environ.get("CAMPUSFIX_ADMIN_PASSWORD", "Admin@1234")
 DEPARTMENT_PASSWORD = os.environ.get("CAMPUSFIX_DEPARTMENT_PASSWORD", "Dept@1234")
 DEMO_STUDENT_PASSWORD = "Student@1234"
@@ -23,13 +23,13 @@ DEMO_STUDENT_PASSWORD = "Student@1234"
 # Proposal Section 1.2: three categories, each linked to exactly one department.
 DEPARTMENTS = [
     ("IT Department", "Handles Wi-Fi, computers, projectors, network and other technical problems.",
-     "it@campusfix.edu", "IT Support",
+     "it@northsouth.edu", "IT Support",
      "Wi-Fi, computers, projectors, network and other technical problems"),
     ("Maintenance Department", "Handles furniture, AC, electricity, plumbing, lighting, elevators and supplies.",
-     "maintenance@campusfix.edu", "Maintenance",
+     "maintenance@northsouth.edu", "Maintenance",
      "Furniture, AC, electricity, plumbing, lighting, elevators, supplies"),
     ("Cleaning Department", "Handles classrooms, washrooms and garbage.",
-     "cleaning@campusfix.edu", "Cleaning",
+     "cleaning@northsouth.edu", "Cleaning",
      "Classrooms, washrooms, garbage"),
 ]
 
@@ -93,8 +93,8 @@ def seed_demo(db):
         return db.execute("SELECT category_id, department_id FROM categories WHERE name = ?", (name,)).fetchone()
 
     students = [
-        ("Demo Student", "student@campusfix.edu", "2321000001", "CSE"),
-        ("Second Student", "student2@campusfix.edu", "2321000002", "EEE"),
+        ("Demo Student", "student@northsouth.edu", "2321000001", "CSE"),
+        ("Second Student", "student2@northsouth.edu", "2321000002", "EEE"),
     ]
     for name, email, sid, dept in students:
         db.execute(
@@ -102,11 +102,11 @@ def seed_demo(db):
             " VALUES (?, ?, ?, 'student', ?, ?, ?)",
             (name, email, generate_password_hash(DEMO_STUDENT_PASSWORD), sid, dept, now()),
         )
-    s1, s2 = user_id("student@campusfix.edu"), user_id("student2@campusfix.edu")
+    s1, s2 = user_id("student@northsouth.edu"), user_id("student2@northsouth.edu")
     desks = {
-        "IT Support": user_id("it@campusfix.edu"),
-        "Maintenance": user_id("maintenance@campusfix.edu"),
-        "Cleaning": user_id("cleaning@campusfix.edu"),
+        "IT Support": user_id("it@northsouth.edu"),
+        "Maintenance": user_id("maintenance@northsouth.edu"),
+        "Cleaning": user_id("cleaning@northsouth.edu"),
     }
 
     # (student, category, title, building, floor, room, description, age, steps)
@@ -171,7 +171,7 @@ def seed_demo(db):
     db.commit()
 
 
-# Tables added after version 1. Databases created by version 1 get them on the next start.
+# Tables added after the first version. Older databases get them on the next start.
 UPGRADE_SQL = """
 CREATE TABLE IF NOT EXISTS notifications (
     notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -182,6 +182,15 @@ CREATE TABLE IF NOT EXISTS notifications (
     created_at      TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications (user_id, is_read);
+CREATE TABLE IF NOT EXISTS reminders (
+    reminder_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_id     INTEGER NOT NULL REFERENCES reports (report_id) ON DELETE CASCADE,
+    department_id INTEGER NOT NULL REFERENCES departments (department_id),
+    sent_by       INTEGER NOT NULL REFERENCES users (user_id),
+    message       TEXT    NOT NULL,
+    created_at    TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reminders_report ON reminders (report_id);
 """
 
 

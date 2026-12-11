@@ -3,7 +3,7 @@
 #
 # Problem:  the report lists (student "Previous reports", department task lists, admin
 #           "All reports" and "Department-wise reports") all need an SQL query with many
-#           optional parts: whose reports, which status, which department or category,
+#           optional parts: whose reports, which status, which department,
 #           a search text, an order, and which columns may be shown. Building that text
 #           by hand in every page is long and easy to get wrong.
 # Solution: ReportQueryBuilder collects the parts one call at a time and build() puts
@@ -78,11 +78,6 @@ class ReportQueryBuilder:
     def in_department(self, department_id):
         if department_id:
             self._conditions.append(f"r.department_id = {self._value(department_id)}")
-        return self
-
-    def in_category(self, category_id):
-        if category_id:
-            self._conditions.append(f"r.category_id = {self._value(category_id)}")
         return self
 
     def matching(self, text, include_student=False):

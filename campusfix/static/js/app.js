@@ -35,10 +35,25 @@
     loginForm.querySelectorAll("input[name=role]").forEach(function (radio) {
       radio.addEventListener("change", function () {
         loginForm.querySelector("[data-login-button]").textContent = "Log in as " + names[radio.value];
-        document.querySelector("[data-student-only]").hidden = radio.value !== "student";
-        document.querySelector("[data-staff-only]").hidden = radio.value === "student";
+        var register = document.querySelector("[data-student-only]");
+        if (register) register.hidden = radio.value !== "student";
       });
     });
+  }
+
+  // Add department form: show only the fields for the chosen "Reports it receives" option.
+  var deptForm = document.querySelector("[data-department-form]");
+  if (deptForm) {
+    var showChosen = function () {
+      var chosen = deptForm.querySelector("input[name=receives]:checked");
+      deptForm.querySelectorAll("[data-show-for]").forEach(function (block) {
+        block.hidden = !chosen || block.dataset.showFor !== chosen.value;
+      });
+    };
+    deptForm.querySelectorAll("input[name=receives]").forEach(function (radio) {
+      radio.addEventListener("change", showChosen);
+    });
+    showChosen();
   }
 
   // Report form: look for open reports at the same building, floor and room.
@@ -90,7 +105,7 @@
     var heading = el("h2");
     heading.append(el("i", "bi bi-signpost-split"), " Open reports at this location");
     wrap.append(heading);
-    wrap.append(el("p", "mb-0", "If one of these is your problem, join it. You will see its updates and the department will know more students are affected."));
+    wrap.append(el("p", "mb-0", "Same problem? Join it instead of reporting it again."));
 
     var list = el("ul");
     var category = selectedCategory();
@@ -119,7 +134,6 @@
       list.append(item);
     });
     wrap.append(list);
-    wrap.append(el("p", "mt-3 mb-0 small cf-muted", "Different problem? Finish the form below and submit it as a new report."));
     box.append(wrap);
   }
 

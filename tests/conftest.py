@@ -4,7 +4,7 @@ import pytest
 from campusfix import create_app
 from campusfix.db import ADMIN_EMAIL, ADMIN_PASSWORD, DEPARTMENT_PASSWORD
 
-STUDENT = {"name": "Test Student", "student_id": "2321000099", "email": "test@campusfix.edu",
+STUDENT = {"name": "Test Student", "student_id": "2321000099", "email": "test@northsouth.edu",
            "academic_dept": "CSE", "password": "Secret@123", "confirm": "Secret@123"}
 
 
@@ -57,9 +57,9 @@ def student(app):
 
 def make_student(app, n):
     b = Browser(app)
-    b.post("/register", {"name": f"Student {n}", "student_id": f"23210001{n:02d}", "email": f"s{n}@campusfix.edu",
+    b.post("/register", {"name": f"Student {n}", "student_id": f"23210001{n:02d}", "email": f"s{n}@northsouth.edu",
                          "password": "Secret@123", "confirm": "Secret@123"})
-    b.login(f"s{n}@campusfix.edu", "Secret@123", "student")
+    b.login(f"s{n}@northsouth.edu", "Secret@123", "student")
     return b
 
 
@@ -70,7 +70,7 @@ def admin(app):
     return b
 
 
-def department(app, email="it@campusfix.edu"):
+def department(app, email="it@northsouth.edu"):
     b = Browser(app)
     b.login(email, DEPARTMENT_PASSWORD, "department")
     return b

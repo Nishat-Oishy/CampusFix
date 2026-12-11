@@ -2,11 +2,11 @@
 {% import "_macros.html" as m %}
 {% block title %}All reports{% endblock %}
 {% block content %}
-<div class="cf-page-head"><div><h1>All reports</h1><p>Search by Report ID (for example CF-00012), title, room, student name or student ID.</p></div></div>
+<div class="cf-page-head"><div><h1>All reports</h1></div></div>
 
 <form class="cf-panel mb-3" method="get" role="search">
   <div class="row g-2 align-items-end">
-    <div class="col-md-4">
+    <div class="col-md-6">
       <label class="form-label small" for="q">Search</label>
       <input class="form-control" type="search" id="q" name="q" value="{{ query }}" placeholder="CF-00012, projector, 501">
     </div>
@@ -24,14 +24,7 @@
         {% for d in departments %}<option value="{{ d.department_id }}" {{ 'selected' if dept == d.department_id }}>{{ d.name }}</option>{% endfor %}
       </select>
     </div>
-    <div class="col-6 col-md-2">
-      <label class="form-label small" for="category_id">Category</label>
-      <select class="form-select" id="category_id" name="category_id">
-        <option value="">Any</option>
-        {% for c in categories %}<option value="{{ c.category_id }}" {{ 'selected' if category == c.category_id }}>{{ c.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-2">
+    <div class="col-12 col-md-2">
       <label class="form-label small" for="sort">Sort by</label>
       <select class="form-select" id="sort" name="sort">
         {# DESIGN PATTERN: Strategy - one option per SortStrategy class (patterns/strategy.py) #}

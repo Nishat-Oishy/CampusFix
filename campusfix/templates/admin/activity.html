@@ -3,7 +3,7 @@
 {% block title %}Activity history{% endblock %}
 {% block content %}
 <div class="cf-page-head">
-  <div><h1>Activity history</h1><p>Every submission, status change and note, with who made it and when.</p></div>
+  <div><h1>Activity history</h1></div>
   <form class="d-flex gap-2" method="get">
     <select class="form-select" name="department_id" aria-label="Department">
       <option value="">All departments</option>
@@ -25,7 +25,7 @@
             <a class="d-block mt-1" href="{{ url_for('admin.report_detail', report_id=w.report_id) }}">{{ w.title }}</a>
             <span class="cf-sub">{{ w.department_name }}</span></td>
           <td class="text-nowrap">
-            {% if w.old_status is none %}Submitted
+            {% if w.old_status is none %}Submitted <i class="bi bi-arrow-right-short" aria-label="to"></i> {{ m.status(w.new_status) }}
             {% elif w.old_status == w.new_status %}<span class="cf-muted">Progress note</span>
             {% else %}{{ w.old_status }} <i class="bi bi-arrow-right-short" aria-label="to"></i> {{ m.status(w.new_status) }}{% endif %}
           </td>

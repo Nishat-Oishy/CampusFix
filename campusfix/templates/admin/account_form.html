@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m %}
 {% from "_macros.html" import field_error, invalid %}
-{% block title %}{{ 'Edit account' if account else 'New department account' }}{% endblock %}
+{% block title %}{{ 'Edit account' if account else 'Add department account' }}{% endblock %}
 {% block content %}
 <p class="mb-2"><a href="{{ url_for('admin.accounts') }}"><i class="bi bi-chevron-left"></i> Department accounts</a></p>
-<div class="cf-page-head"><div>
-  <h1>{{ 'Edit ' ~ account.name if account else 'New department account' }}</h1>
-  <p>{{ 'Leave the password empty to keep the current one.' if account else 'Give the email and password to the person responsible for the department.' }}</p>
-</div></div>
+<div class="cf-page-head">
+  <div><h1>{{ 'Edit ' ~ account.name if account else 'Add department account' }}</h1></div>
+  {% if account %}{% set dept = departments|selectattr('department_id', 'equalto', account.department_id)|first %}
+    {% if dept %}<a class="btn btn-outline-ink" href="{{ url_for('admin.new_account', department_id=dept.department_id) }}">
+      <i class="bi bi-plus-lg"></i> Add another account to {{ dept.name }}</a>{% endif %}
+  {% endif %}
+</div>
 <form class="cf-panel" method="post" novalidate style="max-width: 680px">
   {{ m.csrf() }}
   <div class="row g-3">
@@ -19,7 +22,8 @@
     </div>
     <div class="col-md-6">
       <label class="form-label" for="email">Email</label>
-      <input class="form-control{{ invalid(errors, 'email') }}" type="email" id="email" name="email" value="{{ form['email'] or '' }}" required>
+      <input class="form-control{{ invalid(errors, 'email') }}" type="email" id="email" name="email" value="{{ form['email'] or '' }}"
+             placeholder="e.g. it@northsouth.edu" required>
       {{ field_error(errors, 'email') }}
     </div>
     <div class="col-md-6">
@@ -42,7 +46,7 @@
     <div class="col-md-6">
       <label class="form-label" for="password">{{ 'New password' if account else 'Password' }}</label>
       <input class="form-control{{ invalid(errors, 'password') }}" type="password" id="password" name="password" autocomplete="new-password">
-      <div class="form-text">At least 8 characters.</div>
+      <div class="form-text">{{ 'Leave empty to keep the current password.' if account else 'At least 8 characters.' }}</div>
       {{ field_error(errors, 'password') }}
     </div>
     <div class="col-md-6">
@@ -51,9 +55,18 @@
       {{ field_error(errors, 'confirm') }}
     </div>
   </div>
-  <div class="mt-4">
-    <button class="btn btn-ink" type="submit">{{ 'Save account' if account else 'Create account' }}</button>
+  <div class="d-flex flex-wrap gap-2 mt-4">
+    <button class="btn btn-ink" type="submit">{{ 'Save account' if account else 'Add account' }}</button>
     <a class="btn btn-outline-ink" href="{{ url_for('admin.accounts') }}">Cancel</a>
+    {% if account %}
+      <button class="btn btn-outline-danger ms-auto" type="submit" form="delete-account"><i class="bi bi-trash3"></i> Delete account</button>
+    {% endif %}
   </div>
 </form>
+{% if account %}
+<form id="delete-account" method="post" action="{{ url_for('admin.delete_account', user_id=account.user_id) }}"
+      {% if can_delete %}data-confirm="Delete {{ account.name }} ({{ account.email }})? This cannot be undone."{% endif %}>
+  {{ m.csrf() }}
+</form>
+{% endif %}
 {% endblock %}

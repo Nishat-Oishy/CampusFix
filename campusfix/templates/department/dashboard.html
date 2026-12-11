@@ -5,17 +5,35 @@
 <div class="cf-page-head">
   <div>
     <h1>{{ g.user.department_name }}</h1>
-    <p>Reports in your categories arrive here automatically. Start the oldest waiting tasks first.</p>
   </div>
   <a class="btn btn-ink" href="{{ url_for('department.tasks', list='waiting') }}">Open waiting tasks</a>
 </div>
+
+{# DESIGN PATTERN: Observer - these reminders were delivered by the DepartmentNotifier observer. #}
+{% if reminders %}
+<section class="cf-panel cf-overdue mb-4" aria-labelledby="reminders-title">
+  <div class="cf-panel-head">
+    <h2 id="reminders-title"><i class="bi bi-alarm"></i> Reminders from admin</h2>
+    <form method="post" action="{{ url_for('department.mark_all_read') }}">{{ m.csrf() }}
+      <button class="btn btn-sm btn-outline-ink" type="submit">Mark all as read</button></form>
+  </div>
+  <ul class="list-unstyled mb-0 d-grid gap-2">
+    {% for n in reminders %}
+      <li class="d-flex flex-wrap justify-content-between gap-2">
+        <a href="{{ url_for('department.task_detail', report_id=n.report_id) }}">{{ n.message }}</a>
+        <span class="cf-muted small">{{ n.created_at|ago }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <section class="cf-panel">
   {{ m.strip(counts, links={
       'Waiting': url_for('department.tasks', list='waiting'),
       'On Work': url_for('department.tasks', list='ongoing'),
       'Completed': url_for('department.tasks', list='completed')},
-    total_label='reports assigned to your department') }}
+    total_label='assigned reports') }}
 </section>
 
 <div class="row g-4 mt-0">
@@ -33,6 +51,7 @@
           <tr>
             <td style="width: 1%">{{ m.tag(r.report_id) }}</td>
             <td class="cf-title-cell"><a href="{{ url_for('department.task_detail', report_id=r.report_id) }}">{{ r.title }}</a>
+              {% if r.report_id in reminded %}<span class="cf-new cf-new-alarm">Reminder</span>{% endif %}
               <span class="cf-sub">{{ r|location }}</span></td>
             <td class="text-end"><span class="cf-muted small d-block">{{ (r.created_at if list_key == 'waiting' else r.updated_at)|ago }}</span>
               {{ m.affected(r.affected) }}</td>

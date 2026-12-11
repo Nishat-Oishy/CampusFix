@@ -41,8 +41,8 @@ def main():
     for name, _, email, _, _ in DEPARTMENTS:
         print(f"  Department  {email:<28} {DEPARTMENT_PASSWORD}   ({name})")
     if args.demo:
-        print(f"  Student     {'student@campusfix.edu':<28} {DEMO_STUDENT_PASSWORD}")
-        print(f"  Student     {'student2@campusfix.edu':<28} {DEMO_STUDENT_PASSWORD}")
+        print(f"  Student     {'student@northsouth.edu':<28} {DEMO_STUDENT_PASSWORD}")
+        print(f"  Student     {'student2@northsouth.edu':<28} {DEMO_STUDENT_PASSWORD}")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,6 @@
 <div class="cf-page-head">
   <div>
     <h1>Hello, {{ g.user.name.split(' ')[0] }}</h1>
-    <p>Report a campus problem or check how your reports are moving.</p>
   </div>
   <a class="btn btn-signal" href="{{ url_for('student.new_report') }}"><i class="bi bi-plus-lg"></i> Report a problem</a>
 </div>
@@ -38,7 +37,7 @@
           'Waiting': url_for('student.reports', status='waiting'),
           'On Work': url_for('student.reports', status='onwork'),
           'Completed': url_for('student.reports', status='completed')},
-        total_label='reports you submitted or joined') }}
+        total_label='reports') }}
     </section>
   </div>
   <div class="col-lg-5">

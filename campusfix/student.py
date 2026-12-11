@@ -172,7 +172,7 @@ def profile():
 
 
 def change_password(db, form):
-    """Shared by the student and department profile pages."""
+    """Shared by the student, department and admin profile pages."""
     errors = {}
     if not g.user.check_password(form.get("current", "")):
         errors["current"] = "Your current password is not correct."

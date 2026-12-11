@@ -4,6 +4,7 @@
 -- REPORT_FOLLOWER is added to handle duplicate complaints: a student who
 -- has the same problem joins the existing report instead of creating a new one.
 
+DROP TABLE IF EXISTS reminders;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS report_followers;
 DROP TABLE IF EXISTS work_updates;
@@ -84,9 +85,20 @@ CREATE TABLE notifications (
     created_at      TEXT    NOT NULL
 );
 
+-- Reminders the admin sends to a department about a report that is waiting too long.
+CREATE TABLE reminders (
+    reminder_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_id     INTEGER NOT NULL REFERENCES reports (report_id) ON DELETE CASCADE,
+    department_id INTEGER NOT NULL REFERENCES departments (department_id),
+    sent_by       INTEGER NOT NULL REFERENCES users (user_id),
+    message       TEXT    NOT NULL,
+    created_at    TEXT    NOT NULL
+);
+
 CREATE INDEX idx_reports_department ON reports (department_id, status);
 CREATE INDEX idx_reports_location   ON reports (building, floor, room, status);
 CREATE INDEX idx_reports_student    ON reports (student_user_id);
 CREATE INDEX idx_updates_report     ON work_updates (report_id);
 CREATE INDEX idx_followers_student  ON report_followers (student_user_id);
 CREATE INDEX idx_notifications_user ON notifications (user_id, is_read);
+CREATE INDEX idx_reminders_report    ON reminders (report_id);

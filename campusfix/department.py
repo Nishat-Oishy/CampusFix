@@ -47,11 +47,22 @@ def dashboard():
         .sorted_by(OldestFirst()).build()
     ongoing = ReportQueryBuilder().for_department(g.user.department_id).with_status("On Work") \
         .sorted_by(RecentlyUpdatedFirst()).build()
+    service = report_service()
     return render_template(
         "department/dashboard.html", counts=department_counts(),
         waiting=db.execute(f"{waiting.select_sql} LIMIT 5", waiting.params).fetchall(),
         ongoing=db.execute(f"{ongoing.select_sql} LIMIT 5", ongoing.params).fetchall(),
+        # Admin reminders, delivered by the DepartmentNotifier observer.
+        reminders=service.unread_notifications(g.user),
+        reminded=service.unread_report_ids(g.user),
     )
+
+
+@bp.route("/reminders/read", methods=["POST"])
+@role_required("department")
+def mark_all_read():
+    report_service().mark_read(g.user)
+    return redirect(url_for("department.dashboard"))
 
 
 @bp.route("/tasks")
@@ -74,15 +85,18 @@ def tasks():
     page = paginate(get_db(), query.select_sql, query.count_sql, query.params,
                     request.args.get("page", 1, type=int), current_app.config["PER_PAGE"])
     return render_template("department/tasks.html", page=page, current=current, heading=heading,
-                           counts=department_counts(), query=query_text)
+                           counts=department_counts(), query=query_text,
+                           reminded=report_service().unread_report_ids(g.user))
 
 
 @bp.route("/tasks/<int:report_id>")
 @role_required("department")
 def task_detail(report_id):
     report = own_task(report_id)
-    return render_template("department/task_detail.html", report=report,
-                           timeline=report_service().timeline(report_id))
+    service = report_service()
+    service.mark_read(g.user, report_id)  # the reminders for this task have now been seen
+    return render_template("department/task_detail.html", report=report, timeline=service.timeline(report_id),
+                           reminders=service.reminders_for(report_id))
 
 
 @bp.route("/tasks/<int:report_id>/start", methods=["POST"])
@@ -123,7 +137,7 @@ def history():
     """Every update made by this department's accounts (FR-17)."""
     page = paginate(
         get_db(),
-        "SELECT w.*, r.title, u.name AS user_name FROM work_updates w"
+        "SELECT w.*, r.title FROM work_updates w"
         " JOIN reports r ON r.report_id = w.report_id JOIN users u ON u.user_id = w.updated_by"
         " WHERE r.department_id = ? AND u.role = 'department' ORDER BY w.created_at DESC, w.update_id DESC",
         "SELECT COUNT(*) FROM work_updates w JOIN reports r ON r.report_id = w.report_id"

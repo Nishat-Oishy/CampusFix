@@ -8,23 +8,24 @@
 #           reaction (email, SMS, statistics) would mean editing that code again.
 # Solution: the report "subject" keeps a list of observers. When something happens it
 #           sends one ReportEvent to all of them, and each observer reacts in its own way.
-#           New reactions are added by attaching another observer.
+#           New reactions are added by attaching another observer: DepartmentNotifier
+#           (admin reminders) was added later without changing the code that sends events.
 #
 #   Subject            -> ReportSubject (attach, detach, notify)
 #   Observer           -> ReportObserver (update)
-#   Concrete observers -> StatusHistoryRecorder, StudentNotifier
+#   Concrete observers -> StatusHistoryRecorder, StudentNotifier, DepartmentNotifier
 # =====================================================================================
 from dataclasses import dataclass
 
 from ..db import now
 from ..services import report_code
 
-SUBMITTED, STATUS_CHANGED, NOTE_ADDED = "submitted", "status_changed", "note_added"
+SUBMITTED, STATUS_CHANGED, NOTE_ADDED, REMINDER_SENT = "submitted", "status_changed", "note_added", "reminder_sent"
 
 
 @dataclass
 class ReportEvent:
-    kind: str            # SUBMITTED, STATUS_CHANGED or NOTE_ADDED
+    kind: str            # SUBMITTED, STATUS_CHANGED, NOTE_ADDED or REMINDER_SENT
     report_id: int
     title: str
     actor: object        # the User who caused the event
@@ -67,6 +68,8 @@ class StatusHistoryRecorder(ReportObserver):
         self.db = db
 
     def update(self, event):
+        if event.kind == REMINDER_SENT:
+            return  # a reminder is not a status change; it is kept in the reminders table
         self.db.execute(
             "INSERT INTO work_updates (report_id, updated_by, old_status, new_status, note, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?)",
@@ -81,8 +84,8 @@ class StudentNotifier(ReportObserver):
         self.db = db
 
     def update(self, event):
-        if event.kind == SUBMITTED:
-            return  # the student who submitted it already knows
+        if event.kind in (SUBMITTED, REMINDER_SENT):
+            return  # the submitter already knows; reminders are only for the department
         code = report_code(event.report_id)
         if event.kind == STATUS_CHANGED:
             message = f"{code} \"{event.title}\" is now {event.new_status}."
@@ -99,4 +102,26 @@ class StudentNotifier(ReportObserver):
             self.db.execute(
                 "INSERT INTO notifications (user_id, report_id, message, created_at) VALUES (?, ?, ?, ?)",
                 (row["student_user_id"], event.report_id, message, event.time),
+            )
+
+
+class DepartmentNotifier(ReportObserver):
+    """Tells every active account of the report's department about an admin reminder."""
+
+    def __init__(self, db):
+        self.db = db
+
+    def update(self, event):
+        if event.kind != REMINDER_SENT:
+            return
+        message = f"Reminder from admin about {report_code(event.report_id)} \"{event.title}\": {event.note}"
+        accounts = self.db.execute(
+            "SELECT u.user_id FROM users u JOIN reports r ON r.department_id = u.department_id"
+            " WHERE r.report_id = ? AND u.role = 'department' AND u.is_active = 1",
+            (event.report_id,),
+        ).fetchall()
+        for row in accounts:
+            self.db.execute(
+                "INSERT INTO notifications (user_id, report_id, message, created_at) VALUES (?, ?, ?, ?)",
+                (row["user_id"], event.report_id, message, event.time),
             )

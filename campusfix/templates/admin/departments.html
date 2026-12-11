@@ -3,33 +3,41 @@
 {% block title %}Manage departments{% endblock %}
 {% block content %}
 <div class="cf-page-head">
-  <div><h1>Manage departments</h1><p>Create, edit and deactivate departments, and choose which department receives each category.</p></div>
-  <a class="btn btn-outline-ink" href="{{ url_for('admin.accounts') }}"><i class="bi bi-person-badge"></i> Department accounts</a>
+  <div><h1>Manage departments</h1></div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-ink" href="{{ url_for('admin.accounts') }}"><i class="bi bi-person-badge"></i> Department accounts</a>
+    <a class="btn btn-ink" href="{{ url_for('admin.new_department') }}"><i class="bi bi-plus-lg"></i> Add department</a>
+  </div>
 </div>
 
 <section class="cf-panel cf-panel-flush">
-  <div class="cf-panel-head"><h2>Departments</h2></div>
   <div class="table-responsive">
-    <table class="cf-table mt-3">
-      <thead><tr><th>Department</th><th>Handles</th><th>Accounts</th><th>Open reports</th><th>State</th><th></th></tr></thead>
+    <table class="cf-table">
+      <thead><tr><th>Department</th><th>Receives</th><th>Logs in with</th><th>Open</th><th></th></tr></thead>
       <tbody>
       {% for d in departments %}
         <tr>
-          <td class="cf-title-cell"><strong>{{ d.name }}</strong><span class="cf-sub">{{ d.description }}</span></td>
+          <td class="cf-title-cell" style="min-width: 170px"><strong>{{ d.name }}</strong>
+            {% if not d.is_active %}<span class="cf-status waiting mt-1">Deactivated</span>{% endif %}</td>
           <td>{% if d.categories %}{% for c in d.categories.split(', ') %}{{ m.category(c) }}{{ '<br>'|safe if not loop.last }}{% endfor %}
               {% else %}<span class="cf-muted">No category</span>{% endif %}</td>
-          <td>{{ d.accounts }}</td>
+          <td>{% if d.accounts %}{% for e in d.accounts.split(', ') %}{{ e }}<br>{% endfor %}{% endif %}
+              {% if d.is_active %}<a class="small" href="{{ url_for('admin.new_account', department_id=d.department_id) }}"><i class="bi bi-plus-lg"></i> Add account</a>{% endif %}</td>
           <td>{{ d.open_reports }}</td>
-          <td>{% if d.is_active %}<span class="cf-status done">Active</span>{% else %}<span class="cf-status waiting">Deactivated</span>{% endif %}</td>
-          <td class="text-end text-nowrap">
+          <td><div class="d-flex justify-content-end gap-1 text-nowrap">
             <a class="btn btn-sm btn-outline-ink" href="{{ url_for('admin.edit_department', department_id=d.department_id) }}">Edit</a>
-            <form class="d-inline" method="post" action="{{ url_for('admin.toggle_department', department_id=d.department_id) }}"
+            <form method="post" action="{{ url_for('admin.toggle_department', department_id=d.department_id) }}"
                   {% if d.is_active %}data-confirm="Deactivate {{ d.name }}? Its accounts will not be able to log in."{% endif %}>
               {{ m.csrf() }}
               <button class="btn btn-sm {{ 'btn-outline-danger' if d.is_active else 'btn-outline-success' }}" type="submit">
                 {{ 'Deactivate' if d.is_active else 'Activate' }}</button>
             </form>
-          </td>
+            <form method="post" action="{{ url_for('admin.delete_department', department_id=d.department_id) }}"
+                  {% if d.department_id in deletable %}data-confirm="Delete {{ d.name }} and its login accounts? This cannot be undone."{% endif %}>
+              {{ m.csrf() }}
+              <button class="btn btn-sm btn-danger" type="submit" aria-label="Delete {{ d.name }}"><i class="bi bi-trash3"></i> Delete</button>
+            </form>
+          </div></td>
         </tr>
       {% endfor %}
       </tbody>
@@ -37,41 +45,19 @@
   </div>
 </section>
 
-<div class="row g-4 mt-0">
-  <div class="col-lg-7">
-    <form class="cf-panel h-100" method="post" action="{{ url_for('admin.routing') }}">
-      {{ m.csrf() }}
-      <h2>Category routing</h2>
-      <p class="cf-muted">Each category sends new reports to exactly one active department. Reports already submitted stay where they are.</p>
-      {% for c in categories %}
-        <div class="row g-2 align-items-center mb-2">
-          <div class="col-sm-5"><label for="category_{{ c.category_id }}">{{ m.category(c.name) }}</label>
-            <div class="cf-muted small">{{ c.examples }}</div></div>
-          <div class="col-sm-7">
-            <select class="form-select" id="category_{{ c.category_id }}" name="category_{{ c.category_id }}">
-              {% for d in active %}<option value="{{ d.department_id }}" {{ 'selected' if d.department_id == c.department_id }}>{{ d.name }}</option>{% endfor %}
-            </select>
-          </div>
-        </div>
-      {% endfor %}
-      <button class="btn btn-ink mt-2" type="submit">Save routing</button>
-    </form>
-  </div>
-  <div class="col-lg-5">
-    <form class="cf-panel h-100" method="post" action="{{ url_for('admin.new_department') }}" novalidate>
-      {{ m.csrf() }}
-      <h2>New department</h2>
-      <p class="cf-muted">After creating it, link a category to it and create its account.</p>
-      <div class="mb-3">
-        <label class="form-label" for="name">Name</label>
-        <input class="form-control" id="name" name="name" maxlength="60" required placeholder="e.g. Electrical Department">
+<form class="cf-panel" method="post" action="{{ url_for('admin.routing') }}" style="max-width: 760px">
+  {{ m.csrf() }}
+  <h2 class="mb-3">Category routing</h2>
+  {% for c in categories %}
+    <div class="row g-2 align-items-center mb-2">
+      <div class="col-sm-5"><label for="category_{{ c.category_id }}">{{ m.category(c.name) }}</label></div>
+      <div class="col-sm-7">
+        <select class="form-select" id="category_{{ c.category_id }}" name="category_{{ c.category_id }}">
+          {% for d in active %}<option value="{{ d.department_id }}" {{ 'selected' if d.department_id == c.department_id }}>{{ d.name }}</option>{% endfor %}
+        </select>
       </div>
-      <div class="mb-3">
-        <label class="form-label" for="description">What it handles</label>
-        <textarea class="form-control" id="description" name="description" rows="2" maxlength="200"></textarea>
-      </div>
-      <button class="btn btn-ink" type="submit">Create department</button>
-    </form>
-  </div>
-</div>
+    </div>
+  {% endfor %}
+  <button class="btn btn-ink mt-2" type="submit">Save routing</button>
+</form>
 {% endblock %}

@@ -2,18 +2,16 @@
 {% block body %}
 <div class="cf-auth">
   <section class="cf-auth-side">
-    <a class="cf-brand" href="{{ url_for('auth.login') }}">
-      <img src="{{ url_for('static', filename='img/logo-light.svg') }}" alt="" width="40" height="40">
+    <a class="cf-brand cf-brand-lg" href="{{ url_for('auth.login') }}">
+      <img src="{{ url_for('static', filename='img/logo-light.svg') }}" alt="" width="72" height="72">
       <span>CampusFix</span>
     </a>
     <h1>Report directly, resolve efficiently.</h1>
-    <p>Tell the university about a campus problem once. CampusFix sends it to the department that fixes it and shows you every step.</p>
     <ol class="cf-journey" aria-label="How a report moves">
-      <li><span class="dot">1</span><div><strong>You report the problem</strong>Title, category, building, floor and room.</div></li>
-      <li><span class="dot">2</span><div><strong>It reaches the right department</strong>IT, Maintenance or Cleaning, automatically.</div></li>
-      <li><span class="dot"><i class="bi bi-check-lg"></i></span><div><strong>You see it fixed</strong>Waiting, On Work, then Completed, with notes.</div></li>
+      <li><span class="dot">1</span><strong>Report the problem</strong></li>
+      <li><span class="dot">2</span><strong>Follow the updates</strong></li>
+      <li><span class="dot"><i class="bi bi-check-lg"></i></span><strong>Get it fixed</strong></li>
     </ol>
-    <p class="cf-auth-foot">CSE327 project, North South University</p>
   </section>
   <main class="cf-auth-main">
     <div class="cf-auth-card">

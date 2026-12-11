@@ -40,7 +40,6 @@
       </dl>
       {% if followers %}
         <h3 class="mt-4">Students who joined this report</h3>
-        <p class="cf-muted small">They had the same problem and joined instead of submitting a duplicate.</p>
         <ul class="list-unstyled mb-0 d-grid gap-1">
           {% for f in followers %}<li>{{ f.name }} <span class="cf-muted">({{ f.student_id }}), joined {{ f.created_at|ago }}</span></li>{% endfor %}
         </ul>
@@ -48,7 +47,28 @@
     </section>
   </div>
   <div class="col-lg-5">
-    <section class="cf-panel h-100">
+    {% if report.status != 'Completed' or reminders %}
+    <section class="cf-panel mb-4">
+      <h2 class="mb-3">Remind the department</h2>
+      {% if report.status != 'Completed' %}
+      <form method="post" action="{{ url_for('admin.remind', report_id=report.report_id) }}">
+        {{ m.csrf() }}
+        <label class="form-label" for="reminder-message">Message <span class="cf-muted fw-normal">(optional)</span></label>
+        <textarea class="form-control mb-2" id="reminder-message" name="message" rows="2" maxlength="300"
+                  placeholder="Please start work on this report or update its progress."></textarea>
+        <button class="btn btn-signal" type="submit"><i class="bi bi-alarm"></i> Send reminder</button>
+      </form>
+      {% endif %}
+      {% if reminders %}
+      <ul class="list-unstyled mb-0 {{ 'mt-3' if report.status != 'Completed' }} d-grid gap-2">
+        {% for r in reminders %}
+          <li><span class="cf-muted small">{{ r.created_at|when }}</span><br>{{ r.message }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+    {% endif %}
+    <section class="cf-panel">
       <h2 class="mb-3">Activity</h2>
       {{ m.timeline(timeline) }}
     </section>
