@@ -284,6 +284,12 @@ a { text-underline-offset: 2px; }
 .cf-demo { font-size: 0.85rem; background: #fff; border: 1px dashed #c7ced8; border-radius: 8px;
   padding: 0.7rem 0.85rem; color: var(--cf-muted); }
 
+/* new-update marker and updates panel (notifications from the Observer pattern) */
+.cf-new { display: inline-block; margin-left: 0.4rem; font-size: 0.72rem; font-weight: 800; color: var(--cf-ink);
+  background: var(--cf-signal); border-radius: 999px; padding: 0.05rem 0.5rem; vertical-align: 2px; }
+.cf-updates { border-left: 4px solid var(--cf-signal); }
+.cf-updates h2 i { color: #b07d00; }
+
 /* ---------------------------------------------------------------- misc */
 .alert { border-radius: var(--cf-radius); border-width: 1px; }
 .alert-warning { background: #fff7df; border-color: #f1d384; color: #5c4400; }

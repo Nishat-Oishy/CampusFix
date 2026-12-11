@@ -34,8 +34,9 @@
     <div class="col-6 col-md-2">
       <label class="form-label small" for="sort">Sort by</label>
       <select class="form-select" id="sort" name="sort">
-        {% for key, label in [('newest', 'Newest'), ('oldest', 'Oldest'), ('affected', 'Most students'), ('updated', 'Last updated')] %}
-          <option value="{{ key }}" {{ 'selected' if sort == key }}>{{ label }}</option>
+        {# DESIGN PATTERN: Strategy - one option per SortStrategy class (patterns/strategy.py) #}
+        {% for strategy in strategies %}
+          <option value="{{ strategy.key }}" {{ 'selected' if sort == strategy.key }}>{{ strategy.label }}</option>
         {% endfor %}
       </select>
     </div>

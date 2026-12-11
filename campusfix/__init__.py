@@ -127,11 +127,16 @@ def _register_template_helpers(app):
 
     @app.context_processor
     def sidebar_counts():
-        """Open task counts beside the department menu items."""
+        """Numbers beside menu items: open tasks for departments, unread updates for students."""
         user = g.get("user")
-        if user is None or user["role"] != "department":
+        if user is None:
             return {}
-        return {"nav_counts": services.status_counts(db.get_db(), "r.department_id = ?", (user["department_id"],))}
+        if user.role == "department":
+            return {"nav_counts": services.status_counts(db.get_db(), "r.department_id = ?", (user.department_id,))}
+        if user.role == "student":
+            from .patterns.facade import report_service
+            return {"nav_unread": report_service().unread_count(user)}
+        return {}
 
 
 def _register_error_pages(app):

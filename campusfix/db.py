@@ -157,6 +157,11 @@ def seed_demo(db):
             db.execute("UPDATE reports SET status = ?, updated_at = ? WHERE report_id = ?",
                        (new_status, when, report_id))
             status = new_status
+        if steps:
+            # What the StudentNotifier observer would have created for the last change.
+            message = f'CF-{report_id:05d} "{title}" is now {status}.'
+            db.execute("INSERT INTO notifications (user_id, report_id, message, created_at) VALUES (?, ?, ?, ?)",
+                       (student, report_id, message, when))
         if title == "AC is leaking water":
             # The second student had the same problem and joined this report.
             db.execute(
@@ -166,12 +171,28 @@ def seed_demo(db):
     db.commit()
 
 
+# Tables added after version 1. Databases created by version 1 get them on the next start.
+UPGRADE_SQL = """
+CREATE TABLE IF NOT EXISTS notifications (
+    notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL REFERENCES users (user_id),
+    report_id       INTEGER NOT NULL REFERENCES reports (report_id) ON DELETE CASCADE,
+    message         TEXT    NOT NULL,
+    is_read         INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications (user_id, is_read);
+"""
+
+
 def ensure_database():
     """Create the database with its starting data if it does not exist yet."""
     if not os.path.exists(current_app.config["DATABASE"]):
         db = get_db()
         create_schema(db)
         seed_core(db)
+    else:
+        get_db().executescript(UPGRADE_SQL)
 
 
 def reset_database(demo=False):

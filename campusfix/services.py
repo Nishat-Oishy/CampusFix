@@ -1,12 +1,11 @@
-"""Business rules shared by the student, department and admin panels.
+"""Shared helpers: constants, validation, routing lookup, duplicate lookup,
+formatting, statistics and paging.
 
-Keeping these in one place means every panel follows the same rules for
-routing, status changes, duplicate reports and statistics.
+Report actions (submit, join, start, complete, note) live in the Facade,
+patterns/facade.py, which uses these helpers as its subsystems.
 """
 import math
 import re
-
-from .db import now
 
 STATUSES = ("Waiting", "On Work", "Completed")
 OPEN_STATUSES = ("Waiting", "On Work")
@@ -75,53 +74,40 @@ def known_buildings(db):
     return [row["building"] for row in rows]
 
 
-def create_report(db, student, form):
-    """Validate, route to the linked department (FR-09) and save (FR-08)."""
-    title = clean(form.get("title"))
-    building = clean(form.get("building"))
-    floor = form.get("floor", "")
-    room = clean_room(form.get("room"))
-    description = (form.get("description") or "").strip()
-    category_id = form.get("category_id", type=int)
-
+def validate_report_form(form):
+    """Check the report form. Returns (cleaned values, errors)."""
+    data = {
+        "title": clean(form.get("title")),
+        "building": clean(form.get("building")),
+        "floor": form.get("floor", ""),
+        "room": clean_room(form.get("room")),
+        "description": (form.get("description") or "").strip(),
+        "category_id": form.get("category_id", type=int),
+    }
     errors = {}
-    if not 5 <= len(title) <= 120:
+    if not 5 <= len(data["title"]) <= 120:
         errors["title"] = "Write a title of 5 to 120 characters."
-    if not building or len(building) > 60:
+    if not data["building"] or len(data["building"]) > 60:
         errors["building"] = "Enter the building name."
-    if floor not in FLOORS:
+    if data["floor"] not in FLOORS:
         errors["floor"] = "Choose a floor."
-    if not room or len(room) > 40:
+    if not data["room"] or len(data["room"]) > 40:
         errors["room"] = "Enter the room number or place, for example 501 or East washroom."
-    if not 10 <= len(description) <= 2000:
+    if not 10 <= len(data["description"]) <= 2000:
         errors["description"] = "Describe the problem in 10 to 2000 characters."
-    category = None
-    if category_id:
-        category = db.execute(
-            "SELECT c.*, d.name AS department_name, d.is_active FROM categories c"
-            " JOIN departments d ON d.department_id = c.department_id WHERE c.category_id = ?",
-            (category_id,),
-        ).fetchone()
-    if category is None or not category["is_active"]:
+    if not data["category_id"]:
         errors["category_id"] = "Choose a category."
-    if errors:
-        return None, errors
+    return data, errors
 
-    stamp = now()
-    cur = db.execute(
-        "INSERT INTO reports (student_user_id, category_id, department_id, title, building, floor, room,"
-        " description, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Waiting', ?, ?)",
-        (student["user_id"], category["category_id"], category["department_id"], title, building,
-         floor, room, description, stamp, stamp),
-    )
-    report_id = cur.lastrowid
-    db.execute(
-        "INSERT INTO work_updates (report_id, updated_by, old_status, new_status, note, created_at)"
-        " VALUES (?, ?, NULL, 'Waiting', ?, ?)",
-        (report_id, student["user_id"], f"Report submitted and sent to the {category['department_name']}.", stamp),
-    )
-    db.commit()
-    return report_id, {}
+
+def route_category(db, category_id):
+    """Automatic routing (FR-09): the active department linked to this category, or None."""
+    return db.execute(
+        "SELECT c.category_id, c.name, d.department_id, d.name AS department_name FROM categories c"
+        " JOIN departments d ON d.department_id = c.department_id"
+        " WHERE c.category_id = ? AND d.is_active = 1",
+        (category_id,),
+    ).fetchone()
 
 
 def find_similar(db, building, floor, room, student_id=None):
@@ -139,62 +125,6 @@ def find_similar(db, building, floor, room, student_id=None):
         f" AND r.status IN ('Waiting', 'On Work') ORDER BY r.created_at",
         {"sid": student_id or 0, "b": building, "f": floor, "r": room},
     ).fetchall()
-
-
-def follow_report(db, report, student):
-    """Student has the same problem: add them to the existing report."""
-    if report["status"] not in OPEN_STATUSES:
-        raise RuleError("This report is already completed. Submit a new report if the problem is back.")
-    if report["student_user_id"] == student["user_id"]:
-        raise RuleError("You submitted this report, so you already receive its updates.")
-    db.execute(
-        "INSERT OR IGNORE INTO report_followers (report_id, student_user_id, created_at) VALUES (?, ?, ?)",
-        (report["report_id"], student["user_id"], now()),
-    )
-    db.commit()
-
-
-def unfollow_report(db, report_id, student):
-    db.execute("DELETE FROM report_followers WHERE report_id = ? AND student_user_id = ?",
-               (report_id, student["user_id"]))
-    db.commit()
-
-
-def change_status(db, report, user, new_status, note=""):
-    """Move a report forward: Waiting -> On Work -> Completed (FR-15, FR-16)."""
-    note = (note or "").strip()
-    if NEXT_STATUS.get(report["status"]) != new_status:
-        raise RuleError(f"A report in '{report['status']}' cannot move to '{new_status}'.")
-    if new_status == "Completed" and len(note) < 5:
-        raise RuleError("Write a completion note (at least 5 characters) so the student knows what was done.")
-    if len(note) > 1000:
-        raise RuleError("Keep the note under 1000 characters.")
-    stamp = now()
-    db.execute("UPDATE reports SET status = ?, updated_at = ? WHERE report_id = ?",
-               (new_status, stamp, report["report_id"]))
-    db.execute(
-        "INSERT INTO work_updates (report_id, updated_by, old_status, new_status, note, created_at)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
-        (report["report_id"], user["user_id"], report["status"], new_status, note, stamp),
-    )
-    db.commit()
-
-
-def add_note(db, report, user, note):
-    """Progress note without a status change (use case: Add Work Update Note)."""
-    note = (note or "").strip()
-    if report["status"] != "On Work":
-        raise RuleError("Notes can be added while the work is on going.")
-    if not 3 <= len(note) <= 1000:
-        raise RuleError("Write a note of 3 to 1000 characters.")
-    stamp = now()
-    db.execute("UPDATE reports SET updated_at = ? WHERE report_id = ?", (stamp, report["report_id"]))
-    db.execute(
-        "INSERT INTO work_updates (report_id, updated_by, old_status, new_status, note, created_at)"
-        " VALUES (?, ?, 'On Work', 'On Work', ?, ?)",
-        (report["report_id"], user["user_id"], note, stamp),
-    )
-    db.commit()
 
 
 def report_timeline(db, report_id, show_student_names=False):
