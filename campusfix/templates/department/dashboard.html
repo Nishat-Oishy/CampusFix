@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="cf-page-head">
+  <div>
+    <h1>{{ g.user.department_name }}</h1>
+    <p>Reports in your categories arrive here automatically. Start the oldest waiting tasks first.</p>
+  </div>
+  <a class="btn btn-ink" href="{{ url_for('department.tasks', list='waiting') }}">Open waiting tasks</a>
+</div>
+
+<section class="cf-panel">
+  {{ m.strip(counts, links={
+      'Waiting': url_for('department.tasks', list='waiting'),
+      'On Work': url_for('department.tasks', list='ongoing'),
+      'Completed': url_for('department.tasks', list='completed')},
+    total_label='reports assigned to your department') }}
+</section>
+
+<div class="row g-4 mt-0">
+  {% for heading, rows, empty_text, list_key in [
+      ('Waiting the longest', waiting, 'No waiting tasks. New reports will appear here.', 'waiting'),
+      ('On work now', ongoing, 'Nothing is in progress.', 'ongoing')] %}
+  <div class="col-lg-6">
+    <section class="cf-panel cf-panel-flush h-100">
+      <div class="cf-panel-head"><h2>{{ heading }}</h2>
+        <a href="{{ url_for('department.tasks', list=list_key) }}">See all</a></div>
+      {% if rows %}
+      <table class="cf-table mt-3">
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td style="width: 1%">{{ m.tag(r.report_id) }}</td>
+            <td class="cf-title-cell"><a href="{{ url_for('department.task_detail', report_id=r.report_id) }}">{{ r.title }}</a>
+              <span class="cf-sub">{{ r|location }}</span></td>
+            <td class="text-end"><span class="cf-muted small d-block">{{ (r.created_at if list_key == 'waiting' else r.updated_at)|ago }}</span>
+              {{ m.affected(r.affected) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        {{ m.empty('bi-check2-all', empty_text) }}
+      {% endif %}
+    </section>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
