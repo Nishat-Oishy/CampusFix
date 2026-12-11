@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="cf-page-head">
+  <div>
+    <h1>Hello, {{ g.user.name.split(' ')[0] }}</h1>
+    <p>Report a campus problem or check how your reports are moving.</p>
+  </div>
+  <a class="btn btn-signal" href="{{ url_for('student.new_report') }}"><i class="bi bi-plus-lg"></i> Report a problem</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <section class="cf-panel h-100">
+      <div class="cf-panel-head"><h2>Your reports</h2>
+        <a href="{{ url_for('student.reports') }}">See all</a></div>
+      {{ m.strip(counts, links={
+          'Waiting': url_for('student.reports', status='waiting'),
+          'On Work': url_for('student.reports', status='onwork'),
+          'Completed': url_for('student.reports', status='completed')},
+        total_label='reports you submitted or joined') }}
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="cf-panel h-100">
+      <h2 class="mb-3">Which category to choose</h2>
+      <ul class="list-unstyled mb-0 d-grid gap-2">
+        {% for c in categories %}
+          <li>{{ m.category(c.name) }}<div class="cf-muted small ms-3 ps-1">{{ c.examples }}</div></li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+
+<section class="cf-panel cf-panel-flush mt-4">
+  <div class="cf-panel-head"><h2>Latest activity</h2></div>
+  {% if recent %}
+  <div class="table-responsive">
+    <table class="cf-table mt-3">
+      <thead><tr><th>Report</th><th>Problem</th><th>Category</th><th>Status</th><th>Last update</th></tr></thead>
+      <tbody>
+      {% for r in recent %}
+        <tr>
+          <td>{{ m.tag(r.report_id) }}</td>
+          <td class="cf-title-cell"><a href="{{ url_for('student.report_detail', report_id=r.report_id) }}">{{ r.title }}</a>
+            <span class="cf-sub">{{ r|location }}{% if not r.is_owner %}, joined{% endif %}</span></td>
+          <td>{{ m.category(r.category_name) }}</td>
+          <td>{{ m.status(r.status) }}</td>
+          <td class="cf-muted">{{ r.updated_at|ago }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {% call m.empty('bi-inbox', 'You have not reported anything yet.') %}
+      <div class="mt-3"><a class="btn btn-ink" href="{{ url_for('student.new_report') }}">Submit your first report</a></div>
+    {% endcall %}
+  {% endif %}
+</section>
+{% endblock %}
